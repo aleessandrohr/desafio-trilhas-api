@@ -1,0 +1,18 @@
+# Ambientes virtuais
+.venv/
+venv/
+
+# Bytecode e caches Python
+__pycache__/
+.ruff_cache/
+
+# Banco de dados local
+db.sqlite3
+db.sqlite3-journal
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+.DS_Store
