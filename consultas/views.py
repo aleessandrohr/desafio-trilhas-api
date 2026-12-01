@@ -24,6 +24,11 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		if status:
 			queryset = queryset.filter(status = status)
 
+		#Filtro por nome do paciente (Exemplo: consultas/?paciente=maria)
+		paciente = params.get("paciente")
+		if paciente:
+			queryset = queryset.filter(paciente_nome__icontains=paciente)
+
 		return queryset
 
 
