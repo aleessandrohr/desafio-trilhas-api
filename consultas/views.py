@@ -8,8 +8,18 @@ from .serializers import ConsultaSerializer
 
 class ConsultaViewSet(viewsets.ModelViewSet):
 	# O ModelViewSet fornece as operações de listar, criar, detalhar, atualizar e excluir.
-	queryset = Consulta.objects.all()
 	serializer_class = ConsultaSerializer
+
+	def get_queryset(self):
+		queryset = Consulta.objects.all()
+		params = self.request.query_params
+
+		#Filtro por especialidade (Exemplo: consultas/?especialidade=cardiologia)
+		especialidade = params.get("especialidade")
+		if especialidade:
+			queryset = queryset.filter(especialidade = especialidade)
+
+		return queryset
 
 
 @api_view(["GET"])
