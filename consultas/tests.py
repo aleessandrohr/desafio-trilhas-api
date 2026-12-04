@@ -110,6 +110,39 @@ class ValidacaoConsultaTests(ConsultaAPITestCase):
 				self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
 				self.assertIn("valor", resposta.data)
 
+	def test_horario_duplicado_mesma_especialidade_retorna_400(self):
+		horario = timezone.now() + timedelta(days=3)
+		self.criar_consulta(especialidade=Consulta.CARDIOLOGIA, data_hora=horario)
+		dados = self.payload(
+			especialidade=Consulta.CARDIOLOGIA,
+			data_hora=horario.isoformat(),
+		)
+		resposta = self.client.post("/api/consultas/", dados, format="json")
+		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+		self.assertIn("non_field_errors", resposta.data)
+
+	def test_mesmo_horario_outra_especialidade_retorna_201(self):
+		horario = timezone.now() + timedelta(days=3)
+		self.criar_consulta(especialidade=Consulta.CARDIOLOGIA, data_hora=horario)
+		dados = self.payload(
+			especialidade=Consulta.PEDIATRIA,
+			data_hora=horario.isoformat(),
+		)
+		resposta = self.client.post("/api/consultas/", dados, format="json")
+		self.assertEqual(resposta.status_code, status.HTTP_201_CREATED)
+
+	def test_atualizar_para_horario_ocupado_retorna_400(self):
+		horario = timezone.now() + timedelta(days=3)
+		self.criar_consulta(especialidade=Consulta.CARDIOLOGIA, data_hora=horario)
+		outra = self.criar_consulta(especialidade=Consulta.PEDIATRIA)
+		resposta = self.client.patch(
+			f"/api/consultas/{outra.id}/",
+			{"especialidade": Consulta.CARDIOLOGIA, "data_hora": horario.isoformat()},
+			format="json",
+		)
+		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+		self.assertIn("non_field_errors", resposta.data)
+
 
 class FiltroConsultaTests(ConsultaAPITestCase):
 	def setUp(self):

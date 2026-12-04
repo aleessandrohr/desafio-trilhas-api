@@ -37,6 +37,11 @@ Estrutura inicial da API desenvolvida com **Django** e **Django REST Framework**
    ```
    O servidor ficará disponível em `http://127.0.0.1:8000/`.
 
+5. **Executar os testes:**
+   ```bash
+   uv run python manage.py test
+   ```
+
 ---
 
 ## Comandos úteis para o desenvolvimento
