@@ -143,6 +143,20 @@ class ValidacaoConsultaTests(ConsultaAPITestCase):
 		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
 		self.assertIn("non_field_errors", resposta.data)
 
+	def test_mesmo_horario_com_anterior_cancelada_retorna_201(self):
+		horario = timezone.now() + timedelta(days=3)
+		self.criar_consulta(
+			especialidade=Consulta.CARDIOLOGIA,
+			data_hora=horario,
+			status=Consulta.CANCELADA,
+		)
+		dados = self.payload(
+			especialidade=Consulta.CARDIOLOGIA,
+			data_hora=horario.isoformat(),
+		)
+		resposta = self.client.post("/api/consultas/", dados, format="json")
+		self.assertEqual(resposta.status_code, status.HTTP_201_CREATED)
+
 
 class FiltroConsultaTests(ConsultaAPITestCase):
 	def setUp(self):

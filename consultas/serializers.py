@@ -22,7 +22,7 @@ class ConsultaSerializer(serializers.ModelSerializer):
 		# Validações de unicidade e integridade do modelo.
 		validators = [
 			serializers.UniqueTogetherValidator(
-				queryset=Consulta.objects.all(),
+				queryset=Consulta.objects.exclude(status=Consulta.CANCELADA),
 				fields=["especialidade", "data_hora"],
 				message="Já existe uma consulta para esta especialidade nesse horário.",
 			)
