@@ -35,9 +35,9 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 			queryset = queryset.filter(especialidade=especialidade)
 
 		# Filtro por status (Exemplo: consultas/?status=agendada)
-		status = params.get("status")
-		if status:
-			queryset = queryset.filter(status=status)
+		status_consulta = params.get("status")
+		if status_consulta:
+			queryset = queryset.filter(status=status_consulta)
 
 		# Filtro por nome do paciente (Exemplo: consultas/?paciente=maria)
 		paciente = params.get("paciente")
