@@ -26,7 +26,12 @@ Estrutura inicial da API desenvolvida com **Django** e **Django REST Framework**
    uv run python manage.py migrate
    ```
 
-4. **Inicie o servidor de desenvolvimento:**
+4. **Crie um usuário admin:**
+   ```bash
+   uv run python manage.py createsuperuser
+   ```
+
+5. **Inicie o servidor de desenvolvimento:**
    ```bash
    uv run python manage.py runserver
    ```
