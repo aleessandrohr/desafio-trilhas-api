@@ -60,7 +60,7 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		if consulta.status == Consulta.REALIZADA:
 			return Response(
 				{"detail": "Não é possível cancelar uma consulta já realizada."},
-				status=status.HTTP_409_CONFLICT,
+				status=status.HTTP_400_BAD_REQUEST,
 			)
 
 		consulta.status = Consulta.CANCELADA

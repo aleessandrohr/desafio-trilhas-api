@@ -235,10 +235,10 @@ class CancelarConsultaTests(ConsultaAPITestCase):
 		self.assertEqual(resposta.status_code, status.HTTP_409_CONFLICT)
 		self.assertIn("detail", resposta.data)
 
-	def test_cancelar_consulta_realizada_retorna_409(self):
+	def test_cancelar_consulta_realizada_retorna_400(self):
 		consulta = self.criar_consulta(status=Consulta.REALIZADA)
 		resposta = self.client.post(f"/api/consultas/{consulta.id}/cancelar/")
-		self.assertEqual(resposta.status_code, status.HTTP_409_CONFLICT)
+		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
 		consulta.refresh_from_db()
 		self.assertEqual(consulta.status, Consulta.REALIZADA)
 
