@@ -44,36 +44,3 @@ class ConsultaSerializer(serializers.ModelSerializer):
 				"O valor da consulta deve ser maior que zero."
 			)
 		return value
-
-	def validate(self, attrs):
-		# Em PATCH, apenas alguns campos podem vir em attrs;
-		# se não vierem, usamos o valor atual salvo em self.instance.
-		especialidade = attrs.get(
-			"especialidade",
-			getattr(self.instance, "especialidade", None),
-		)
-		data_hora = attrs.get(
-			"data_hora",
-			getattr(self.instance, "data_hora", None),
-		)
-		status_consulta = attrs.get(
-			"status",
-			getattr(self.instance, "status", Consulta.AGENDADA),
-		)
-
-		if especialidade and data_hora and status_consulta != Consulta.CANCELADA:
-			conflito = Consulta.objects.filter(
-				especialidade=especialidade,
-				data_hora=data_hora,
-			).exclude(status=Consulta.CANCELADA)
-
-			# Em PUT/PATCH, ignora a própria consulta para não conflitar consigo mesma.
-			if self.instance is not None:
-				conflito = conflito.exclude(pk=self.instance.pk)
-
-			if conflito.exists():
-				raise serializers.ValidationError(
-					"Já existe uma consulta para esta especialidade nesse horário."
-				)
-
-		return attrs
