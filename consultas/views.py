@@ -1,4 +1,4 @@
-from rest_framework import status, viewsets
+from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
 
@@ -9,6 +9,21 @@ from .serializers import ConsultaSerializer
 class ConsultaViewSet(viewsets.ModelViewSet):
     # O ModelViewSet fornece as operações de listar, criar, detalhar, atualizar e excluir.
     serializer_class = ConsultaSerializer
+
+    # Habilita busca (?search=) e ordenação (?ordering=) na listagem.
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    # Campos pesquisados por ?search= (Exemplo: consultas/?search=maria)
+    search_fields = ["paciente_nome", "observacoes"]
+    # Campos permitidos em ?ordering= (Exemplo: consultas/?ordering=-valor)
+    ordering_fields = [
+        "data_hora",
+        "valor",
+        "paciente_nome",
+        "especialidade",
+        "status",
+    ]
+    # Sem ?ordering=, mantém a ordenação padrão do model (data_hora).
+    ordering = ["data_hora"]
 
     def get_queryset(self):
         queryset = Consulta.objects.all()
