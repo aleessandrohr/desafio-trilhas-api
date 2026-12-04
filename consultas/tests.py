@@ -96,9 +96,7 @@ class CrudConsultaTests(ConsultaAPITestCase):
 
 class ValidacaoConsultaTests(ConsultaAPITestCase):
 	def test_data_passada_retorna_400(self):
-		dados = self.payload(
-			data_hora=(timezone.now() - timedelta(days=1)).isoformat()
-		)
+		dados = self.payload(data_hora=(timezone.now() - timedelta(days=1)).isoformat())
 		resposta = self.client.post("/api/consultas/", dados, format="json")
 		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
 		self.assertIn("data_hora", resposta.data)
