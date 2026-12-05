@@ -211,6 +211,29 @@ Resposta `200 OK`: a lista completa, com a consulta de maior `valor` primeiro.
 
 ---
 
+## Modelo de dados
+
+### Consulta (`consultas/models.py`)
+
+Representa o agendamento de uma consulta na clínica. A ordem padrão das listagens é `data_hora`, definida em `Meta.ordering`.
+
+| Campo | Tipo | Descrição |
+|-------|------|-----------|
+| `paciente_nome` | `CharField` (máx. 120) | Nome do paciente. |
+| `especialidade` | `CharField` com choices | Especialidade da consulta (valores abaixo). |
+| `data_hora` | `DateTimeField` | Data e hora da consulta; o serializer exige um horário futuro. |
+| `valor` | `FloatField` | Valor da consulta; o serializer exige valor maior que zero. |
+| `status` | `CharField` com choices | Situação da consulta (valores abaixo); padrão: `agendada`. |
+| `observacoes` | `CharField` (máx. 255) | Observações adicionais; opcional (`blank=True`). |
+
+**Especialidades aceitas:** `cardiologia`, `dermatologia`, `pediatria`, `clinica_geral`, `ortopedia`.
+
+**Status possíveis:** `agendada` (padrão), `realizada`, `cancelada`.
+
+**Regra de unicidade:** o serializer impede duas consultas não canceladas com a mesma `especialidade` no mesmo `data_hora`.
+
+---
+
 ## Documentação completa dos endpoints
 
 Base da API: `/api/`
