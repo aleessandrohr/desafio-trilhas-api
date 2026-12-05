@@ -5,6 +5,7 @@
 
 ### Integrantes
 
+- Alessandro Henrique Ramos
 - Pytwer Nevison Carvalho Martins
 - Jaime Victor Azevedo Carneiro Santos
 - Luis Carlos Colins Soares
@@ -14,7 +15,7 @@
 
 # Desafio Trilhas API — Clínica Médica
 
-Estrutura inicial da API desenvolvida com **Django** e **Django REST Framework**, gerenciada com **uv** e padronizada com **Ruff**.
+API REST desenvolvida com **Django** e **Django REST Framework** para o agendamento de consultas de uma clínica médica, gerenciada com **uv** e padronizada com **Ruff**. O sistema evita horários duplicados na mesma especialidade, valida datas passadas e valores inválidos, e permite filtrar, buscar, ordenar e cancelar consultas.
 
 ## Pré-requisitos
 
@@ -51,10 +52,12 @@ Estrutura inicial da API desenvolvida com **Django** e **Django REST Framework**
    ```
    O servidor ficará disponível em `http://127.0.0.1:8000/`.
 
-5. **Executar os testes:**
+6. **Executar os testes:**
    ```bash
    uv run python manage.py test
    ```
+
+> **Alternativa com `venv` e `pip`:** `python -m venv venv && source venv/bin/activate && cp .env.example .env && pip install -r requirements.txt && python manage.py migrate && python manage.py runserver`
 
 ---
 
@@ -69,10 +72,10 @@ uv run python manage.py test
 O resultado esperado é `OK` ao final. Eles cobrem:
 
 - CRUD completo (200, 201, 204) e erros 400, 404 e 405;
-- validações do serializer (data no passado e valor menor ou igual a zero);
+- validações do serializer (data no passado, valor menor ou igual a zero e horário duplicado na mesma especialidade);
 - filtros por `especialidade`, `status` e `paciente`;
 - busca (`?search=`) e ordenação (`?ordering=`);
-- ação `cancelar` (200, 404, 405 e 409);
+- ação `cancelar` (200, 400, 404, 405 e 409);
 - rota auxiliar `/api/consultas/resumo/`.
 
 Para rodar só uma parte:
@@ -89,7 +92,7 @@ uv run python manage.py test consultas.tests.CancelarConsultaTests
 
 | Verbo | Rota | Descrição | Status |
 |-------|------|-----------|--------|
-| POST | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada | 200, 404, 405, 409 |
+| POST | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada | 200, 400, 404, 405, 409 |
 | GET | `/api/consultas/?search=<texto>` | Busca em `paciente_nome` e `observacoes` | 200 |
 | GET | `/api/consultas/?ordering=<campo>` | Ordena a listagem (use `-` para ordem decrescente) | 200 |
 
@@ -104,7 +107,7 @@ Só é possível cancelar consultas com status `agendada`:
 
 - consulta agendada: vira `cancelada` e retorna **200**;
 - consulta já cancelada: retorna **409** (conflito);
-- consulta já realizada: retorna **409** (conflito);
+- consulta já realizada: retorna **400** (requisição inválida);
 - id inexistente: retorna **404**;
 - qualquer verbo diferente de POST: retorna **405**.
 
@@ -138,7 +141,7 @@ Resposta `409 Conflict`:
 
 **Cancelar consulta já realizada** — `POST /api/consultas/2/cancelar/`
 
-Resposta `409 Conflict`:
+Resposta `400 Bad Request`:
 
 ```json
 {
@@ -235,3 +238,135 @@ Os filtros podem ser combinados na mesma requisição, por exemplo:
 
 ```http
 GET /api/consultas/?especialidade=ortopedia&status=agendada
+```
+
+### Exemplos do CRUD e resumo
+
+**Criar consulta** - `POST /api/consultas/`
+
+Requisição:
+
+```json
+{
+  "paciente_nome": "Maria Silva",
+  "especialidade": "cardiologia",
+  "data_hora": "2026-12-10T14:30:00-03:00",
+  "valor": 200.0,
+  "observacoes": "Primeira consulta"
+}
+```
+
+Resposta `201 Created`:
+
+```json
+{
+  "id": 1,
+  "paciente_nome": "Maria Silva",
+  "especialidade": "cardiologia",
+  "data_hora": "2026-12-10T14:30:00-03:00",
+  "valor": 200.0,
+  "status": "agendada",
+  "observacoes": "Primeira consulta"
+}
+```
+
+**Listar consultas** - `GET /api/consultas/`
+
+Resposta `200 OK`:
+
+```json
+[
+  {
+    "id": 1,
+    "paciente_nome": "Maria Silva",
+    "especialidade": "cardiologia",
+    "data_hora": "2026-12-10T14:30:00-03:00",
+    "valor": 200.0,
+    "status": "agendada",
+    "observacoes": "Primeira consulta"
+  }
+]
+```
+
+**Detalhar consulta** - `GET /api/consultas/1/`
+
+Resposta `200 OK`:
+
+```json
+{
+  "id": 1,
+  "paciente_nome": "Maria Silva",
+  "especialidade": "cardiologia",
+  "data_hora": "2026-12-10T14:30:00-03:00",
+  "valor": 200.0,
+  "status": "agendada",
+  "observacoes": "Primeira consulta"
+}
+```
+
+**Substituir consulta** - `PUT /api/consultas/1/`
+
+Requisição:
+
+```json
+{
+  "paciente_nome": "Maria Silva",
+  "especialidade": "dermatologia",
+  "data_hora": "2026-12-12T10:00:00-03:00",
+  "valor": 250.0,
+  "status": "agendada",
+  "observacoes": "Horário remarcado"
+}
+```
+
+Resposta `200 OK`:
+
+```json
+{
+  "id": 1,
+  "paciente_nome": "Maria Silva",
+  "especialidade": "dermatologia",
+  "data_hora": "2026-12-12T10:00:00-03:00",
+  "valor": 250.0,
+  "status": "agendada",
+  "observacoes": "Horário remarcado"
+}
+```
+
+**Atualizar parcialmente** - `PATCH /api/consultas/1/`
+
+Requisição:
+
+```json
+{
+  "valor": 300.0
+}
+```
+
+Resposta `200 OK`:
+
+```json
+{
+  "id": 1,
+  "paciente_nome": "Maria Silva",
+  "especialidade": "dermatologia",
+  "data_hora": "2026-12-12T10:00:00-03:00",
+  "valor": 300.0,
+  "status": "agendada",
+  "observacoes": "Horário remarcado"
+}
+```
+
+**Remover consulta** - `DELETE /api/consultas/1/`
+
+Resposta `204 No Content` (sem corpo).
+
+**Resumo** - `GET /api/consultas/resumo/`
+
+Resposta `200 OK`:
+
+```json
+{
+  "total_consultas": 1
+}
+```
