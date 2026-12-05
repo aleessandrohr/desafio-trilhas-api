@@ -223,3 +223,15 @@ Base da API: `/api/`
 | `POST` | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada. | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
 | `GET` | `/api/consultas/resumo/` | Retorna o número total de consultas cadastradas. | `200 OK` |
 
+### Filtros
+
+| Parâmetro | Exemplo | Descrição |
+|-----------|---------|-----------|
+| `especialidade` | `/api/consultas/?especialidade=ortopedia` | Filtra pela especialidade da consulta. |
+| `status` | `/api/consultas/?status=realizada` | Filtra pelo status da consulta. |
+| `paciente` | `/api/consultas/?paciente=maria` | Filtra pelo nome do paciente. |
+
+Os filtros podem ser combinados na mesma requisição, por exemplo:
+
+```http
+GET /api/consultas/?especialidade=ortopedia&status=agendada
