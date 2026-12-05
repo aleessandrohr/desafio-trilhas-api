@@ -205,3 +205,21 @@ Resposta `200 OK`: a lista completa, com a consulta de maior `valor` primeiro.
   uv add <pacote>
   uv export --format requirements-txt --no-hashes --no-dev --no-emit-project -o requirements.txt
   ```
+
+---
+
+## Documentação completa dos endpoints
+
+Base da API: `/api/`
+
+| Verbo | Rota | Descrição | Status |
+|-------|------|-----------|--------|
+| `GET` | `/api/consultas/` | Lista todas as consultas. Aceita os filtros `especialidade`, `status`, `paciente`, `search` e `ordering`. | `200 OK` |
+| `POST` | `/api/consultas/` | Cria uma nova consulta. | `201 Created`, `400 Bad Request` |
+| `GET` | `/api/consultas/{id}/` | Exibe os dados de uma consulta específica. | `200 OK`, `404 Not Found` |
+| `PUT` | `/api/consultas/{id}/` | Substitui todos os dados de uma consulta existente. | `200 OK`, `400 Bad Request`, `404 Not Found` |
+| `PATCH` | `/api/consultas/{id}/` | Atualiza parcialmente uma consulta existente. | `200 OK`, `400 Bad Request`, `404 Not Found` |
+| `DELETE` | `/api/consultas/{id}/` | Remove uma consulta existente. | `204 No Content`, `404 Not Found` |
+| `POST` | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada. | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
+| `GET` | `/api/consultas/resumo/` | Retorna o número total de consultas cadastradas. | `200 OK` |
+
