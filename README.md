@@ -221,24 +221,56 @@ Resposta `200 OK`: a lista completa, com a consulta de maior `valor` primeiro.
 
 ## Modelo de dados
 
-### Consulta (`consultas/models.py`)
+Os models ficam em `consultas/models.py`. As migrations foram regeneradas do zero.
 
-Representa o agendamento de uma consulta na clínica. A ordem padrão das listagens é `data_hora`, definida em `Meta.ordering`.
+### Especialidade
+
+Representa uma especialidade médica da clínica. A ordem padrão das listagens é `nome`.
 
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
-| `paciente_nome` | `CharField` (máx. 120) | Nome do paciente. |
-| `especialidade` | `CharField` com choices | Especialidade da consulta (valores abaixo). |
-| `data_hora` | `DateTimeField` | Data e hora da consulta; o serializer exige um horário futuro. |
-| `valor` | `FloatField` | Valor da consulta; o serializer exige valor maior que zero. |
-| `status` | `CharField` com choices | Situação da consulta (valores abaixo); padrão: `agendada`. |
+| `nome` | `CharField` (máx. 60, único) | Nome da especialidade. |
+| `descricao` | `TextField` | Descrição da especialidade. |
+| `valor_base` | `DecimalField` (8, 2) | Valor base das consultas da especialidade. |
+| `ativa` | `BooleanField` (padrão: `True`) | Indica se a especialidade está ativa. |
+
+### Medico
+
+Representa um médico da clínica. A ordem padrão das listagens é `nome`.
+
+| Campo | Tipo | Descrição |
+|-------|------|-----------|
+| `nome` | `CharField` (máx. 120) | Nome do médico. |
+| `crm` | `CharField` (máx. 15, único) | CRM do médico. |
+| `telefone` | `CharField` (máx. 15) | Telefone de contato. |
+| `ativo` | `BooleanField` (padrão: `True`) | Indica se o médico está ativo. |
+| `especialidade` | FK → `Especialidade` | Especialidade do médico (`PROTECT`, `related_name="medicos"`). |
+
+### Paciente
+
+Representa um paciente da clínica. A ordem padrão das listagens é `nome`.
+
+| Campo | Tipo | Descrição |
+|-------|------|-----------|
+| `nome` | `CharField` (máx. 120) | Nome do paciente. |
+| `cpf` | `CharField` (máx. 11, único) | CPF com exatamente 11 dígitos. |
+| `data_nascimento` | `DateField` | Data de nascimento. |
+| `telefone` | `CharField` (máx. 15) | Telefone de contato. |
+
+### Consulta
+
+Representa o agendamento de uma consulta. A ordem padrão das listagens é `data_hora`.
+
+| Campo | Tipo | Descrição |
+|-------|------|-----------|
+| `paciente` | FK → `Paciente` | Paciente da consulta (`PROTECT`, `related_name="consultas"`). |
+| `medico` | FK → `Medico` | Médico da consulta (`PROTECT`, `related_name="consultas"`). |
+| `data_hora` | `DateTimeField` | Data e hora da consulta. |
+| `valor` | `DecimalField` (10, 2) | Valor da consulta. |
+| `status` | `CharField` com choices | Situação da consulta; padrão: `agendada`. |
 | `observacoes` | `CharField` (máx. 255) | Observações adicionais; opcional (`blank=True`). |
 
-**Especialidades aceitas:** `cardiologia`, `dermatologia`, `pediatria`, `clinica_geral`, `ortopedia`.
-
 **Status possíveis:** `agendada` (padrão), `realizada`, `cancelada`.
-
-**Regra de unicidade:** o serializer impede duas consultas não canceladas com a mesma `especialidade` no mesmo `data_hora`.
 
 ---
 
