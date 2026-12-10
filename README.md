@@ -21,6 +21,8 @@ API REST desenvolvida com **Django** e **Django REST Framework** para o agendame
 
 - Python 3.12+
 - [uv](https://docs.astral.sh/uv/)
+- Docker e Docker Compose
+- No Ubuntu/Debian (para compilar o `mysqlclient`): `sudo apt install -y pkg-config default-libmysqlclient-dev`
 
 ---
 
@@ -31,39 +33,45 @@ API REST desenvolvida com **Django** e **Django REST Framework** para o agendame
    cp .env.example .env
    ```
 
-2. **Instale as dependências:**
+2. **Suba o banco MySQL no Docker e aguarde o `healthcheck` ficar `healthy`:**
+   ```bash
+   docker compose up -d --wait
+   docker compose ps
+   ```
+
+3. **Instale as dependências:**
    ```bash
    uv sync
    ```
 
-3. **Aplique as migrações do banco de dados:**
+4. **Aplique as migrações do banco de dados:**
    ```bash
    uv run python manage.py migrate
    ```
 
-4. **Crie um usuário admin:**
+5. **Crie um usuário admin:**
    ```bash
    uv run python manage.py createsuperuser
    ```
 
-5. **Inicie o servidor de desenvolvimento:**
+6. **Inicie o servidor de desenvolvimento:**
    ```bash
    uv run python manage.py runserver
    ```
    O servidor ficará disponível em `http://127.0.0.1:8000/`.
 
-6. **Executar os testes:**
+7. **Executar os testes:**
    ```bash
    uv run python manage.py test
    ```
 
-> **Alternativa com `venv` e `pip`:** `python -m venv venv && source venv/bin/activate && cp .env.example .env && pip install -r requirements.txt && python manage.py migrate && python manage.py runserver`
+> **Alternativa com `venv` e `pip`:** `cp .env.example .env && docker compose up -d --wait && python -m venv venv && source venv/bin/activate && pip install -r requirements.txt && python manage.py migrate && python manage.py runserver`
 
 ---
 
 ## Testes automatizados
 
-Os testes ficam em `consultas/tests.py` e usam um banco temporário (não alteram o `db.sqlite3`).
+Os testes ficam em `consultas/tests.py` e usam um banco temporário no MySQL (`test_db_clinica`, sem alterar o banco principal).
 
 ```bash
 uv run python manage.py test
