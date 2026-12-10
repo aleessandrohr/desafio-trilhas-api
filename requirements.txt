@@ -8,6 +8,8 @@ django==6.1.3
     #   djangorestframework
 djangorestframework==3.18.3
     # via desafio-trilhas-api
+mysqlclient==2.3.2
+    # via desafio-trilhas-api
 python-dotenv==1.2.4
     # via desafio-trilhas-api
 sqlparse==0.6.1
