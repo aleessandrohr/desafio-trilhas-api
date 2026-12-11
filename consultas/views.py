@@ -2,24 +2,44 @@ from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
 
-from .models import Consulta
-from .serializers import ConsultaSerializer
+from .models import Consulta, Especialidade, Medico, Paciente
+from .serializers import (
+	ConsultaSerializer,
+	EspecialidadeSerializer,
+	MedicoSerializer,
+	PacienteSerializer,
+)
+
+
+class EspecialidadeViewSet(viewsets.ModelViewSet):
+	queryset = Especialidade.objects.all()
+	serializer_class = EspecialidadeSerializer
+
+
+class MedicoViewSet(viewsets.ModelViewSet):
+	queryset = Medico.objects.all()
+	serializer_class = MedicoSerializer
+
+
+class PacienteViewSet(viewsets.ModelViewSet):
+	queryset = Paciente.objects.all()
+	serializer_class = PacienteSerializer
 
 
 class ConsultaViewSet(viewsets.ModelViewSet):
-	# O ModelViewSet fornece as operações de listar, criar, detalhar, atualizar e excluir.
+	# O ModelViewSet fornece todas as operações CRUD.
 	serializer_class = ConsultaSerializer
 
 	# Habilita busca (?search=) e ordenação (?ordering=) na listagem.
 	filter_backends = [filters.SearchFilter, filters.OrderingFilter]
 	# Campos pesquisados por ?search= (Exemplo: consultas/?search=maria)
-	search_fields = ["paciente_nome", "observacoes"]
+	search_fields = ["paciente__nome", "medico__nome", "observacoes"]
 	# Campos permitidos em ?ordering= (Exemplo: consultas/?ordering=-valor)
 	ordering_fields = [
 		"data_hora",
 		"valor",
-		"paciente_nome",
-		"especialidade",
+		"paciente__nome",
+		"medico__especialidade__nome",
 		"status",
 	]
 	# Sem ?ordering=, mantém a ordenação padrão do model (data_hora).
@@ -32,7 +52,9 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		# Filtro por especialidade (Exemplo: consultas/?especialidade=cardiologia)
 		especialidade = params.get("especialidade")
 		if especialidade:
-			queryset = queryset.filter(especialidade=especialidade)
+			queryset = queryset.filter(
+				medico__especialidade__nome__iexact=especialidade
+			)
 
 		# Filtro por status (Exemplo: consultas/?status=agendada)
 		status_consulta = params.get("status")
@@ -42,7 +64,7 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		# Filtro por nome do paciente (Exemplo: consultas/?paciente=maria)
 		paciente = params.get("paciente")
 		if paciente:
-			queryset = queryset.filter(paciente_nome__icontains=paciente)
+			queryset = queryset.filter(paciente__nome__icontains=paciente)
 
 		return queryset
 
