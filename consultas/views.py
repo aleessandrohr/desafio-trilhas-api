@@ -1,7 +1,9 @@
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import ValidationError
+from django.db.models import ProtectedError
 from rest_framework.response import Response
+
 
 from .models import Consulta, Especialidade, Medico, Paciente
 from .serializers import (
@@ -12,19 +14,40 @@ from .serializers import (
 )
 
 
-class EspecialidadeViewSet(viewsets.ModelViewSet):
+class ExclusaoProtegidaMixin:
+	mensagem_protecao = "Não é possivel excluir esse registro, pois ele ainda está em uso."
+
+	def destroi(self, request, *args, **kwargs):
+		try:
+			return super().destroy(request, *args, **kwargs)
+		except ProtectedError:
+			return Response(
+				{"detail": self.mensagem},
+				status=status.HTTP_409_CONFLICT,
+			)
+
+class EspecialidadeViewSet(ExclusaoProtegidaMixin, viewsets.ModelViewSet):
 	queryset = Especialidade.objects.all()
 	serializer_class = EspecialidadeSerializer
+	mensagem_protecao = (
+		"Não é possível excluir essa especialidade, pois tem médicos utilizando ela."
+	)
 
 
-class MedicoViewSet(viewsets.ModelViewSet):
+class MedicoViewSet(ExclusaoProtegidaMixin, viewsets.ModelViewSet):
 	queryset = Medico.objects.all()
 	serializer_class = MedicoSerializer
+	mensagem_protecao = (
+		"Não é possivel excluir esse médico(a), pois tem consultas vinculadas a ele(a)."
+	)
 
 
-class PacienteViewSet(viewsets.ModelViewSet):
+class PacienteViewSet(ExclusaoProtegidaMixin, viewsets.ModelViewSet):
 	queryset = Paciente.objects.all()
 	serializer_class = PacienteSerializer
+	mensagem_protegido = (
+		"Não é possível excluir este paciente, pois tem consultas vinculadas a ele."
+	)
 
 
 class ConsultaViewSet(viewsets.ModelViewSet):
