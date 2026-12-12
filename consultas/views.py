@@ -1,7 +1,7 @@
+from django.db.models import ProtectedError
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import ValidationError
-from django.db.models import ProtectedError
 from rest_framework.response import Response
 
 
@@ -17,12 +17,12 @@ from .serializers import (
 class ExclusaoProtegidaMixin:
 	mensagem_protecao = "Não é possivel excluir esse registro, pois ele ainda está em uso."
 
-	def destroi(self, request, *args, **kwargs):
+	def destroy(self, request, *args, **kwargs):
 		try:
 			return super().destroy(request, *args, **kwargs)
 		except ProtectedError:
 			return Response(
-				{"detail": self.mensagem},
+				{"detail": self.mensagem_protecao},
 				status=status.HTTP_409_CONFLICT,
 			)
 
@@ -45,7 +45,7 @@ class MedicoViewSet(ExclusaoProtegidaMixin, viewsets.ModelViewSet):
 class PacienteViewSet(ExclusaoProtegidaMixin, viewsets.ModelViewSet):
 	queryset = Paciente.objects.all()
 	serializer_class = PacienteSerializer
-	mensagem_protegido = (
+	mensagem_protecao = (
 		"Não é possível excluir este paciente, pois tem consultas vinculadas a ele."
 	)
 
@@ -86,22 +86,34 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		)
 		params = self.request.query_params
 
-		# Filtro por especialidade (Exemplo: consultas/?especialidade=cardiologia)
+		# Aceita ID da FK e mantém compatibilidade com filtros textuais da Entrega 1.
 		especialidade = params.get("especialidade")
 		if especialidade:
-			queryset = queryset.filter(
-				medico__especialidade__nome__iexact=especialidade
-			)
+			if especialidade.isdigit():
+				queryset = queryset.filter(medico__especialidade_id=int(especialidade))
+			else:
+				queryset = queryset.filter(
+					medico__especialidade__nome__iexact=especialidade
+				)
 
 		# Filtro por status (Exemplo: consultas/?status=agendada)
 		status_consulta = params.get("status")
 		if status_consulta:
 			queryset = queryset.filter(status=status_consulta)
 
-		# Filtro por nome do paciente (Exemplo: consultas/?paciente=maria)
 		paciente = params.get("paciente")
 		if paciente:
-			queryset = queryset.filter(paciente__nome__icontains=paciente)
+			if paciente.isdigit():
+				queryset = queryset.filter(paciente_id=int(paciente))
+			else:
+				queryset = queryset.filter(paciente__nome__icontains=paciente)
+
+		medico = params.get("medico")
+		if medico:
+			if medico.isdigit():
+				queryset = queryset.filter(medico_id=int(medico))
+			else:
+				queryset = queryset.filter(medico__nome__icontains=medico)
 
 
 		# Filtro por id do paciente (Exemplo: consultas/?paciente_id=1)
@@ -112,7 +124,7 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		# Filtro por id do medico (Exemplo: consultas/?medico_id=1)
 		medico_id = self.parametro_id("medico_id")
 		if medico_id is not None:
-			queryset = queryset.filter(medico_id = medico_id)
+			queryset = queryset.filter(medico_id=medico_id)
 
 		# Filtro por id da especialidade (Exemplo: consultas/?especialidade_id=1)
 		especialidade_id = self.parametro_id("especialidade_id")

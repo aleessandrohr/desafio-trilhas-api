@@ -4,32 +4,70 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Consulta
+from .models import Consulta, Especialidade, Medico, Paciente
 
 
 class ConsultaAPITestCase(APITestCase):
-	"""Base com dados de exemplo e atalhos usados pelos testes."""
+	"""Base com fábricas de relacionamentos para os testes da API."""
+
+	contador = 0
+
+	def relacionamentos(self, paciente_nome="Maria Silva", especialidade="Cardiologia"):
+		type(self).contador += 1
+		numero = type(self).contador
+		especialidade_obj, _ = Especialidade.objects.get_or_create(
+			nome=str(especialidade),
+			defaults={"descricao": f"Especialidade {especialidade}", "valor_base": 200},
+		)
+		paciente = Paciente.objects.create(
+			nome=paciente_nome,
+			cpf=f"{numero:011d}",
+			data_nascimento="1995-05-20",
+			telefone="98999990000",
+		)
+		medico = Medico.objects.create(
+			nome=f"Dr. Médico {numero}",
+			crm=f"CRM{numero}",
+			telefone="98988880000",
+			especialidade=especialidade_obj,
+		)
+		return paciente, medico, especialidade_obj
 
 	def criar_consulta(self, **kwargs):
 		dados = {
 			"paciente_nome": "Maria Silva",
-			"especialidade": Consulta.CARDIOLOGIA,
+			"especialidade": "Cardiologia",
 			"data_hora": timezone.now() + timedelta(days=1),
 			"valor": 200.0,
 		}
 		dados.update(kwargs)
-		return Consulta.objects.create(**dados)
+		paciente_nome = dados.pop("paciente_nome", "Maria Silva")
+		especialidade = dados.pop("especialidade", "Cardiologia")
+		paciente, medico, _ = self.relacionamentos(paciente_nome, especialidade)
+		medico_nome = dados.pop("medico_nome", None)
+		if medico_nome:
+			medico.nome = medico_nome
+			medico.save(update_fields=["nome"])
+		return Consulta.objects.create(paciente=paciente, medico=medico, **dados)
 
 	def payload(self, **kwargs):
 		dados = {
 			"paciente_nome": "João Souza",
-			"especialidade": Consulta.PEDIATRIA,
+			"especialidade": "Pediatria",
 			"data_hora": (timezone.now() + timedelta(days=2)).isoformat(),
 			"valor": 150.0,
 			"observacoes": "Primeira consulta",
 		}
 		dados.update(kwargs)
+		paciente_nome = dados.pop("paciente_nome", "João Souza")
+		especialidade = dados.pop("especialidade", "Pediatria")
+		paciente, medico, _ = self.relacionamentos(paciente_nome, especialidade)
+		dados["paciente"] = paciente.pk
+		dados["medico"] = medico.pk
 		return dados
+
+	def nome_paciente(self, consulta_data):
+		return Paciente.objects.get(pk=consulta_data["paciente"]).nome
 
 
 class CrudConsultaTests(ConsultaAPITestCase):
@@ -49,7 +87,7 @@ class CrudConsultaTests(ConsultaAPITestCase):
 		consulta = self.criar_consulta()
 		resposta = self.client.get(f"/api/consultas/{consulta.id}/")
 		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
-		self.assertEqual(resposta.data["paciente_nome"], "Maria Silva")
+		self.assertEqual(self.nome_paciente(resposta.data), "Maria Silva")
 
 	def test_put_substitui_e_retorna_200(self):
 		consulta = self.criar_consulta()
@@ -58,7 +96,7 @@ class CrudConsultaTests(ConsultaAPITestCase):
 		)
 		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
 		consulta.refresh_from_db()
-		self.assertEqual(consulta.paciente_nome, "João Souza")
+		self.assertEqual(consulta.paciente.nome, "João Souza")
 
 	def test_put_incompleto_retorna_400(self):
 		consulta = self.criar_consulta()
@@ -77,7 +115,7 @@ class CrudConsultaTests(ConsultaAPITestCase):
 		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
 		consulta.refresh_from_db()
 		self.assertEqual(consulta.valor, 300.0)
-		self.assertEqual(consulta.paciente_nome, "Maria Silva")
+		self.assertEqual(consulta.paciente.nome, "Maria Silva")
 
 	def test_delete_retorna_204(self):
 		consulta = self.criar_consulta()
@@ -112,9 +150,9 @@ class ValidacaoConsultaTests(ConsultaAPITestCase):
 
 	def test_horario_duplicado_mesma_especialidade_retorna_400(self):
 		horario = timezone.now() + timedelta(days=3)
-		self.criar_consulta(especialidade=Consulta.CARDIOLOGIA, data_hora=horario)
+		self.criar_consulta(especialidade="Cardiologia", data_hora=horario)
 		dados = self.payload(
-			especialidade=Consulta.CARDIOLOGIA,
+			especialidade="Cardiologia",
 			data_hora=horario.isoformat(),
 		)
 		resposta = self.client.post("/api/consultas/", dados, format="json")
@@ -123,9 +161,9 @@ class ValidacaoConsultaTests(ConsultaAPITestCase):
 
 	def test_mesmo_horario_outra_especialidade_retorna_201(self):
 		horario = timezone.now() + timedelta(days=3)
-		self.criar_consulta(especialidade=Consulta.CARDIOLOGIA, data_hora=horario)
+		self.criar_consulta(especialidade="Cardiologia", data_hora=horario)
 		dados = self.payload(
-			especialidade=Consulta.PEDIATRIA,
+			especialidade="Pediatria",
 			data_hora=horario.isoformat(),
 		)
 		resposta = self.client.post("/api/consultas/", dados, format="json")
@@ -133,11 +171,14 @@ class ValidacaoConsultaTests(ConsultaAPITestCase):
 
 	def test_atualizar_para_horario_ocupado_retorna_400(self):
 		horario = timezone.now() + timedelta(days=3)
-		self.criar_consulta(especialidade=Consulta.CARDIOLOGIA, data_hora=horario)
-		outra = self.criar_consulta(especialidade=Consulta.PEDIATRIA)
+		self.criar_consulta(especialidade="Cardiologia", data_hora=horario)
+		outra = self.criar_consulta(especialidade="Pediatria")
 		resposta = self.client.patch(
 			f"/api/consultas/{outra.id}/",
-			{"especialidade": Consulta.CARDIOLOGIA, "data_hora": horario.isoformat()},
+			{
+				"medico": Medico.objects.get(especialidade__nome="Cardiologia").pk,
+				"data_hora": horario.isoformat(),
+			},
 			format="json",
 		)
 		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
@@ -146,12 +187,12 @@ class ValidacaoConsultaTests(ConsultaAPITestCase):
 	def test_mesmo_horario_com_anterior_cancelada_retorna_201(self):
 		horario = timezone.now() + timedelta(days=3)
 		self.criar_consulta(
-			especialidade=Consulta.CARDIOLOGIA,
+			especialidade="Cardiologia",
 			data_hora=horario,
 			status=Consulta.CANCELADA,
 		)
 		dados = self.payload(
-			especialidade=Consulta.CARDIOLOGIA,
+			especialidade="Cardiologia",
 			data_hora=horario.isoformat(),
 		)
 		resposta = self.client.post("/api/consultas/", dados, format="json")
@@ -163,24 +204,24 @@ class FiltroConsultaTests(ConsultaAPITestCase):
 		self.criar_consulta(paciente_nome="Maria Silva")
 		self.criar_consulta(
 			paciente_nome="Pedro Alves",
-			especialidade=Consulta.ORTOPEDIA,
+			especialidade="Ortopedia",
 			status=Consulta.REALIZADA,
 		)
 
 	def test_filtro_por_especialidade(self):
 		resposta = self.client.get("/api/consultas/?especialidade=ortopedia")
 		self.assertEqual(len(resposta.data), 1)
-		self.assertEqual(resposta.data[0]["paciente_nome"], "Pedro Alves")
+		self.assertEqual(self.nome_paciente(resposta.data[0]), "Pedro Alves")
 
 	def test_filtro_por_status(self):
 		resposta = self.client.get("/api/consultas/?status=realizada")
 		self.assertEqual(len(resposta.data), 1)
-		self.assertEqual(resposta.data[0]["paciente_nome"], "Pedro Alves")
+		self.assertEqual(self.nome_paciente(resposta.data[0]), "Pedro Alves")
 
 	def test_filtro_por_paciente(self):
 		resposta = self.client.get("/api/consultas/?paciente=maria")
 		self.assertEqual(len(resposta.data), 1)
-		self.assertEqual(resposta.data[0]["paciente_nome"], "Maria Silva")
+		self.assertEqual(self.nome_paciente(resposta.data[0]), "Maria Silva")
 
 
 class BuscaEOrdenacaoTests(ConsultaAPITestCase):
@@ -194,7 +235,7 @@ class BuscaEOrdenacaoTests(ConsultaAPITestCase):
 		self.criar_consulta(paciente_nome="Ana Costa", valor=200.0)
 
 	def nomes(self, resposta):
-		return [item["paciente_nome"] for item in resposta.data]
+		return [self.nome_paciente(item) for item in resposta.data]
 
 	def test_search_por_nome(self):
 		resposta = self.client.get("/api/consultas/?search=maria")
@@ -222,7 +263,7 @@ class BuscaEOrdenacaoTests(ConsultaAPITestCase):
 		)
 
 	def test_ordering_por_nome(self):
-		resposta = self.client.get("/api/consultas/?ordering=paciente_nome")
+		resposta = self.client.get("/api/consultas/?ordering=paciente__nome")
 		self.assertEqual(
 			self.nomes(resposta), ["Ana Costa", "Maria Silva", "Pedro Alves"]
 		)
@@ -273,3 +314,192 @@ class ResumoConsultaTests(ConsultaAPITestCase):
 		resposta = self.client.get("/api/consultas/resumo/")
 		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
 		self.assertEqual(resposta.data, {"total_consultas": 2})
+
+
+class CrudCadastrosTests(ConsultaAPITestCase):
+	def test_crud_especialidades(self):
+		criado = self.client.post(
+			"/api/especialidades/",
+			{"nome": "Dermatologia", "descricao": "Pele", "valor_base": "180.00"},
+			format="json",
+		)
+		self.assertEqual(criado.status_code, status.HTTP_201_CREATED)
+		pk = criado.data["id"]
+		self.assertEqual(self.client.get("/api/especialidades/").status_code, 200)
+		self.assertEqual(self.client.get(f"/api/especialidades/{pk}/").status_code, 200)
+		atualizado = self.client.patch(
+			f"/api/especialidades/{pk}/", {"descricao": "Pele e cabelos"}, format="json"
+		)
+		self.assertEqual(atualizado.status_code, status.HTTP_200_OK)
+		excluido = self.client.delete(f"/api/especialidades/{pk}/")
+		self.assertEqual(excluido.status_code, status.HTTP_204_NO_CONTENT)
+
+	def test_crud_medicos(self):
+		especialidade = Especialidade.objects.create(
+			nome="Neurologia", descricao="Sistema nervoso", valor_base=250
+		)
+		dados = {
+			"nome": "Dra. Ana",
+			"crm": "CRM123",
+			"telefone": "98999990000",
+			"especialidade": especialidade.pk,
+		}
+		criado = self.client.post("/api/medicos/", dados, format="json")
+		self.assertEqual(criado.status_code, status.HTTP_201_CREATED)
+		pk = criado.data["id"]
+		self.assertEqual(self.client.get("/api/medicos/").status_code, 200)
+		self.assertEqual(self.client.get(f"/api/medicos/{pk}/").status_code, 200)
+		atualizado = self.client.patch(
+			f"/api/medicos/{pk}/", {"nome": "Dra. Ana Atualizada"}, format="json"
+		)
+		self.assertEqual(atualizado.status_code, status.HTTP_200_OK)
+		self.assertEqual(
+			self.client.delete(f"/api/medicos/{pk}/").status_code,
+			status.HTTP_204_NO_CONTENT,
+		)
+
+	def test_crud_pacientes(self):
+		dados = {
+			"nome": "Carlos Silva",
+			"cpf": "12345678901",
+			"data_nascimento": "1990-01-10",
+			"telefone": "98999990000",
+		}
+		criado = self.client.post("/api/pacientes/", dados, format="json")
+		self.assertEqual(criado.status_code, status.HTTP_201_CREATED)
+		pk = criado.data["id"]
+		self.assertEqual(self.client.get("/api/pacientes/").status_code, 200)
+		self.assertEqual(self.client.get(f"/api/pacientes/{pk}/").status_code, 200)
+		atualizado = self.client.patch(
+			f"/api/pacientes/{pk}/", {"nome": "Carlos Atualizado"}, format="json"
+		)
+		self.assertEqual(atualizado.status_code, status.HTTP_200_OK)
+		self.assertEqual(
+			self.client.delete(f"/api/pacientes/{pk}/").status_code,
+			status.HTTP_204_NO_CONTENT,
+		)
+
+	def test_unique_especialidade_retorna_400(self):
+		dados = {"nome": "Cardiologia", "descricao": "Coração", "valor_base": "200.00"}
+		self.assertEqual(
+			self.client.post("/api/especialidades/", dados, format="json").status_code,
+			status.HTTP_201_CREATED,
+		)
+		self.assertEqual(
+			self.client.post("/api/especialidades/", dados, format="json").status_code,
+			status.HTTP_400_BAD_REQUEST,
+		)
+
+	def test_unique_crm_retorna_400(self):
+		especialidade = Especialidade.objects.create(
+			nome="Oftalmologia", descricao="Olhos", valor_base=200
+		)
+		dados = {
+			"nome": "Médico",
+			"crm": "CRM777",
+			"telefone": "98999990000",
+			"especialidade": especialidade.pk,
+		}
+		self.assertEqual(
+			self.client.post("/api/medicos/", dados, format="json").status_code,
+			status.HTTP_201_CREATED,
+		)
+		self.assertEqual(
+			self.client.post("/api/medicos/", dados, format="json").status_code,
+			status.HTTP_400_BAD_REQUEST,
+		)
+
+	def test_unique_cpf_retorna_400(self):
+		dados = {
+			"nome": "Paciente",
+			"cpf": "12345678901",
+			"data_nascimento": "1990-01-10",
+			"telefone": "98999990000",
+		}
+		self.assertEqual(
+			self.client.post("/api/pacientes/", dados, format="json").status_code,
+			status.HTTP_201_CREATED,
+		)
+		self.assertEqual(
+			self.client.post("/api/pacientes/", dados, format="json").status_code,
+			status.HTTP_400_BAD_REQUEST,
+		)
+
+	def test_cpf_invalido_retorna_400(self):
+		dados = {
+			"nome": "Paciente",
+			"cpf": "123ABC",
+			"data_nascimento": "1990-01-10",
+			"telefone": "98999990000",
+		}
+		resposta = self.client.post("/api/pacientes/", dados, format="json")
+		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+		self.assertIn("cpf", resposta.data)
+
+	def test_valor_base_zero_ou_negativo_retorna_400(self):
+		for valor in ("0", "-10"):
+			with self.subTest(valor=valor):
+				resposta = self.client.post(
+					"/api/especialidades/",
+					{"nome": f"Especialidade {valor}", "descricao": "Teste", "valor_base": valor},
+					format="json",
+				)
+				self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+				self.assertIn("valor_base", resposta.data)
+
+	def test_fk_inexistente_em_consulta_retorna_400(self):
+		for campo in ("paciente", "medico"):
+			with self.subTest(campo=campo):
+				dados = self.payload()
+				dados[campo] = 999999
+				resposta = self.client.post("/api/consultas/", dados, format="json")
+				self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+				self.assertIn(campo, resposta.data)
+
+
+class FiltrosPorChaveEstrangeiraTests(ConsultaAPITestCase):
+	def setUp(self):
+		self.consulta_a = self.criar_consulta(
+			paciente_nome="Paciente A", especialidade="Cardiologia"
+		)
+		self.consulta_b = self.criar_consulta(
+			paciente_nome="Paciente B", especialidade="Ortopedia"
+		)
+
+	def test_filtro_por_id_paciente(self):
+		resposta = self.client.get(
+			f"/api/consultas/?paciente={self.consulta_a.paciente_id}"
+		)
+		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+		self.assertEqual([item["id"] for item in resposta.data], [self.consulta_a.pk])
+
+	def test_filtro_por_id_medico(self):
+		resposta = self.client.get(f"/api/consultas/?medico={self.consulta_b.medico_id}")
+		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+		self.assertEqual([item["id"] for item in resposta.data], [self.consulta_b.pk])
+
+	def test_filtro_por_id_especialidade(self):
+		resposta = self.client.get(
+			f"/api/consultas/?especialidade={self.consulta_a.medico.especialidade_id}"
+		)
+		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+		self.assertEqual([item["id"] for item in resposta.data], [self.consulta_a.pk])
+
+
+class ExclusaoProtegidaTests(ConsultaAPITestCase):
+	def test_nao_exclui_especialidade_com_medico_vinculado(self):
+		consulta = self.criar_consulta()
+		resposta = self.client.delete(
+			f"/api/especialidades/{consulta.medico.especialidade_id}/"
+		)
+		self.assertEqual(resposta.status_code, status.HTTP_409_CONFLICT)
+
+	def test_nao_exclui_medico_com_consulta_vinculada(self):
+		consulta = self.criar_consulta()
+		resposta = self.client.delete(f"/api/medicos/{consulta.medico_id}/")
+		self.assertEqual(resposta.status_code, status.HTTP_409_CONFLICT)
+
+	def test_nao_exclui_paciente_com_consulta_vinculada(self):
+		consulta = self.criar_consulta()
+		resposta = self.client.delete(f"/api/pacientes/{consulta.paciente_id}/")
+		self.assertEqual(resposta.status_code, status.HTTP_409_CONFLICT)
