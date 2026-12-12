@@ -1,5 +1,6 @@
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action, api_view
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from .models import Consulta, Especialidade, Medico, Paciente
@@ -45,8 +46,21 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 	# Sem ?ordering=, mantém a ordenação padrão do model (data_hora).
 	ordering = ["data_hora"]
 
+	def parametro_id(self, nome):
+		valor = self.request.query_params.get(nome)
+		if valor is None or valor == "":
+			return None
+		try:
+			return int(valor)
+		except ValueError:
+			raise ValidationError(
+				{nome: f"O parâmetro {nome} deve ser um número inteiro."}
+			)
+
 	def get_queryset(self):
-		queryset = Consulta.objects.all()
+		queryset = Consulta.objects.select_related(
+			"paciente", "medico__especialidade"
+		)
 		params = self.request.query_params
 
 		# Filtro por especialidade (Exemplo: consultas/?especialidade=cardiologia)
@@ -65,6 +79,22 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		paciente = params.get("paciente")
 		if paciente:
 			queryset = queryset.filter(paciente__nome__icontains=paciente)
+
+
+		# Filtro por id do paciente (Exemplo: consultas/?paciente_id=1)
+		paciente_id = self.parametro_id("paciente_id")
+		if paciente_id is not None:
+			queryset = queryset.filter(paciente_id=paciente_id)
+
+		# Filtro por id do medico (Exemplo: consultas/?medico_id=1)
+		medico_id = self.parametro_id("medico_id")
+		if medico_id is not None:
+			queryset = queryset.filter(medico_id = medico_id)
+
+		# Filtro por id da especialidade (Exemplo: consultas/?especialidade_id=1)
+		especialidade_id = self.parametro_id("especialidade_id")
+		if especialidade_id is not None:
+			queryset = queryset.filter(medico__especialidade_id=especialidade_id)
 
 		return queryset
 
