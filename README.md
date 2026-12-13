@@ -101,12 +101,12 @@ uv run python manage.py test consultas.tests.CancelarConsultaTests
 | Verbo | Rota | Descrição | Status |
 |-------|------|-----------|--------|
 | POST | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada | 200, 400, 404, 405, 409 |
-| GET | `/api/consultas/?search=<texto>` | Busca em `paciente_nome` e `observacoes` | 200 |
+| GET | `/api/consultas/?search=<texto>` | Busca em `paciente__nome`, `medico__nome` e `observacoes` | 200 |
 | GET | `/api/consultas/?ordering=<campo>` | Ordena a listagem (use `-` para ordem decrescente) | 200 |
 
-Campos aceitos em `?ordering=`: `data_hora`, `valor`, `paciente_nome`, `especialidade` e `status`. Sem o parâmetro, a ordem padrão é `data_hora`.
+Campos aceitos em `?ordering=`: `data_hora`, `valor`, `paciente__nome`, `medico__especialidade__nome` e `status`. Sem o parâmetro, a ordem padrão é `data_hora`.
 
-`?search=` e `?ordering=` podem ser combinados entre si e com os filtros `especialidade`, `status` e `paciente`.
+`?search=` e `?ordering=` podem ser combinados entre si e com os filtros `especialidade`, `especialidade_id`, `status` e `paciente` e `paciente_id` e `medico_id`.
 Exemplo: `GET /api/consultas/?search=maria&ordering=-valor&status=agendada`
 
 ### Regra de negócio do cancelamento
@@ -280,7 +280,7 @@ Base da API: `/api/`
 
 | Verbo | Rota | Descrição | Status |
 |-------|------|-----------|--------|
-| `GET` | `/api/consultas/` | Lista todas as consultas. Aceita os filtros `especialidade`, `status`, `paciente`, `search` e `ordering`. | `200 OK` |
+| `GET` | `/api/consultas/` | Lista todas as consultas. Aceita os filtros `especialidade`, `especialidade_id`, `status`, `paciente`, `paciente_id`, `medico_id`, `search` e `ordering`. | `200 OK` |
 | `POST` | `/api/consultas/` | Cria uma nova consulta. | `201 Created`, `400 Bad Request` |
 | `GET` | `/api/consultas/{id}/` | Exibe os dados de uma consulta específica. | `200 OK`, `404 Not Found` |
 | `PUT` | `/api/consultas/{id}/` | Substitui todos os dados de uma consulta existente. | `200 OK`, `400 Bad Request`, `404 Not Found` |
@@ -288,6 +288,7 @@ Base da API: `/api/`
 | `DELETE` | `/api/consultas/{id}/` | Remove uma consulta existente. | `204 No Content`, `404 Not Found` |
 | `POST` | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada. | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
 | `GET` | `/api/consultas/resumo/` | Retorna o número total de consultas cadastradas. | `200 OK` |
+| `DELETE` | `/api/especialidades/{id}/`, `/api/medicos/{id}/` e `/api/pacientes/{id}/` | Remove o registro. Se estiver em uso (médicos ou consultas vinculados), retorna `409` com mensagem personalizada. | `204 No Content`, `404 Not Found`, `409 Conflict` |
 
 ### Filtros
 
@@ -296,12 +297,17 @@ Base da API: `/api/`
 | `especialidade` | `/api/consultas/?especialidade=ortopedia` | Filtra pela especialidade da consulta. |
 | `status` | `/api/consultas/?status=realizada` | Filtra pelo status da consulta. |
 | `paciente` | `/api/consultas/?paciente=maria` | Filtra pelo nome do paciente. |
+| `paciente_id` | `/api/consultas/?paciente_id=1` | Filtra pelo ID do paciente. |
+| `medico_id` | `/api/consultas/?medico_id=1` | Filtra pelo ID do médico. |
+| `especialidade_id` | `/api/consultas/?especialidade_id=1` | Filtra pelo ID da especialidade do médico. |
 
 Os filtros podem ser combinados na mesma requisição, por exemplo:
 
 ```http
 GET /api/consultas/?especialidade=ortopedia&status=agendada
 ```
+
+Nos filtros por ID, um valor que não seja número inteiro retorna 400 Bad Request.
 
 ### Exemplos do CRUD e resumo
 
