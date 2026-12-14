@@ -11,4 +11,7 @@ __pycache__/
 .env.*
 !.env.example
 
+# Backups do banco de dados
+backup*.sql
+
 .DS_Store

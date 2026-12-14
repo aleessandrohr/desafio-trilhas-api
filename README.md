@@ -235,6 +235,37 @@ uv run python manage.py loaddata dados_iniciais
 
 ---
 
+## Backup e restauração do MySQL
+
+Os comandos usam o container `mysql-clinica`, definido no `docker-compose.yml`, e as variáveis de ambiente que já existem dentro dele.
+
+**Gerar o backup** em `backup.sql`:
+
+```bash
+docker exec mysql-clinica sh -c 'mysqldump -uroot -p$MYSQL_ROOT_PASSWORD --single-transaction --default-character-set=utf8mb4 $MYSQL_DATABASE > /tmp/backup.sql'
+docker cp mysql-clinica:/tmp/backup.sql ./backup.sql
+```
+
+**Restaurar o backup:**
+
+```bash
+docker cp ./backup.sql mysql-clinica:/tmp/backup.sql
+docker exec mysql-clinica sh -c 'mysql -uroot -p$MYSQL_ROOT_PASSWORD --default-character-set=utf8mb4 $MYSQL_DATABASE < /tmp/backup.sql'
+```
+
+**Conferir o resultado:**
+
+```bash
+docker exec mysql-clinica sh -c 'mysql -uroot -p$MYSQL_ROOT_PASSWORD $MYSQL_DATABASE -e "SELECT COUNT(*) FROM consultas_consulta"'
+```
+
+- `--single-transaction` gera uma cópia consistente sem bloquear as tabelas.
+- O arquivo é gravado dentro do container e copiado com `docker cp` para evitar que o redirecionamento do PowerShell altere a codificação.
+- A restauração apaga e recria as tabelas contidas no backup; os dados atuais delas são perdidos.
+- O backup contém dados de pacientes. Por isso, `backup*.sql` está no `.gitignore`.
+
+---
+
 ## Modelo de dados
 
 Os models ficam em `consultas/models.py`. As migrations foram regeneradas do zero.
