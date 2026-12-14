@@ -49,6 +49,8 @@ API REST desenvolvida com **Django** e **Django REST Framework** para o agendame
    uv run python manage.py migrate
    ```
 
+   Opcionalmente, carregue os [dados de exemplo](#dados-de-exemplo-fixture).
+
 5. **Crie um usuário admin:**
    ```bash
    uv run python manage.py createsuperuser
@@ -84,7 +86,9 @@ O resultado esperado é `OK` ao final. Eles cobrem:
 - filtros por `especialidade`, `status` e `paciente`;
 - busca (`?search=`) e ordenação (`?ordering=`);
 - ação `cancelar` (200, 400, 404, 405 e 409);
-- rota auxiliar `/api/consultas/resumo/`.
+- rota auxiliar `/api/consultas/resumo/` (total geral, por especialidade e por status);
+- constraints do banco (`valor` e `valor_base` maiores que zero);
+- inlines do admin e carga da fixture `dados_iniciais`.
 
 Para rodar só uma parte:
 
@@ -219,9 +223,72 @@ Resposta `200 OK`: a lista completa, com a consulta de maior `valor` primeiro.
 
 ---
 
+## Dados de exemplo (fixture)
+
+O arquivo `consultas/fixtures/dados_iniciais.json` traz dados fictícios das 4 tabelas: 3 especialidades, 4 médicos, 4 pacientes e 6 consultas. Com as migrations aplicadas, carregue com:
+
+```bash
+uv run python manage.py loaddata dados_iniciais
+```
+
+> **Atenção:** os registros têm `id` fixo (a partir de 1). Se já existirem registros com esses ids, eles serão sobrescritos. Use em um banco vazio.
+
+---
+
 ## Modelo de dados
 
 Os models ficam em `consultas/models.py`. As migrations foram regeneradas do zero.
+
+### Diagrama ER
+
+```mermaid
+erDiagram
+    ESPECIALIDADE ||--o{ MEDICO : "possui"
+    MEDICO ||--o{ CONSULTA : "atende"
+    PACIENTE ||--o{ CONSULTA : "agenda"
+
+    ESPECIALIDADE {
+        bigint id PK
+        varchar nome UK
+        text descricao
+        decimal valor_base "maior que 0"
+        boolean ativa
+    }
+    MEDICO {
+        bigint id PK
+        varchar nome
+        varchar crm UK
+        varchar telefone
+        boolean ativo
+        bigint especialidade_id FK
+    }
+    PACIENTE {
+        bigint id PK
+        varchar nome
+        varchar cpf UK
+        date data_nascimento
+        varchar telefone
+    }
+    CONSULTA {
+        bigint id PK
+        bigint paciente_id FK
+        bigint medico_id FK
+        datetime data_hora
+        decimal valor "maior que 0"
+        varchar status
+        varchar observacoes
+    }
+```
+
+### Relacionamentos e `on_delete`
+
+| Relação | FK | `on_delete` | Motivo |
+|---------|----|-------------|--------|
+| `Medico` → `Especialidade` (N:1) | `especialidade_id` | `PROTECT` | Todo médico precisa de uma especialidade; excluí-la não pode apagar os médicos nem deixá-los sem vínculo. |
+| `Consulta` → `Medico` (N:1) | `medico_id` | `PROTECT` | Preserva o histórico de atendimentos e a receita. Para um médico que saiu da clínica, use `ativo=False`. |
+| `Consulta` → `Paciente` (N:1) | `paciente_id` | `PROTECT` | Preserva o histórico de consultas do paciente contra exclusões acidentais. |
+
+`CASCADE` apagaria o histórico junto com o cadastro, e `SET_NULL` deixaria registros sem médico, paciente ou especialidade. Com `PROTECT`, a API responde `409 Conflict` ao tentar excluir um registro em uso.
 
 ### Especialidade
 
@@ -229,9 +296,10 @@ Representa uma especialidade médica da clínica. A ordem padrão das listagens 
 
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
+| `id` | `BigAutoField` (PK) | Identificador gerado automaticamente. |
 | `nome` | `CharField` (máx. 60, único) | Nome da especialidade. |
 | `descricao` | `TextField` | Descrição da especialidade. |
-| `valor_base` | `DecimalField` (8, 2) | Valor base das consultas da especialidade. |
+| `valor_base` | `DecimalField` (8, 2) | Valor base das consultas da especialidade; maior que zero. |
 | `ativa` | `BooleanField` (padrão: `True`) | Indica se a especialidade está ativa. |
 
 ### Medico
@@ -240,6 +308,7 @@ Representa um médico da clínica. A ordem padrão das listagens é `nome`.
 
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
+| `id` | `BigAutoField` (PK) | Identificador gerado automaticamente. |
 | `nome` | `CharField` (máx. 120) | Nome do médico. |
 | `crm` | `CharField` (máx. 15, único) | CRM do médico. |
 | `telefone` | `CharField` (máx. 15) | Telefone de contato. |
@@ -252,6 +321,7 @@ Representa um paciente da clínica. A ordem padrão das listagens é `nome`.
 
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
+| `id` | `BigAutoField` (PK) | Identificador gerado automaticamente. |
 | `nome` | `CharField` (máx. 120) | Nome do paciente. |
 | `cpf` | `CharField` (máx. 11, único) | CPF com exatamente 11 dígitos. |
 | `data_nascimento` | `DateField` | Data de nascimento. |
@@ -263,14 +333,25 @@ Representa o agendamento de uma consulta. A ordem padrão das listagens é `data
 
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
+| `id` | `BigAutoField` (PK) | Identificador gerado automaticamente. |
 | `paciente` | FK → `Paciente` | Paciente da consulta (`PROTECT`, `related_name="consultas"`). |
 | `medico` | FK → `Medico` | Médico da consulta (`PROTECT`, `related_name="consultas"`). |
 | `data_hora` | `DateTimeField` | Data e hora da consulta. |
-| `valor` | `DecimalField` (10, 2) | Valor da consulta. |
+| `valor` | `DecimalField` (10, 2) | Valor da consulta; maior que zero. |
 | `status` | `CharField` com choices | Situação da consulta; padrão: `agendada`. |
 | `observacoes` | `CharField` (máx. 255) | Observações adicionais; opcional (`blank=True`). |
 
 **Status possíveis:** `agendada` (padrão), `realizada`, `cancelada`.
+
+### Constraints e índice
+
+| Nome | Tabela | Regra | Motivo |
+|------|--------|-------|--------|
+| `especialidade_valor_base_positivo` | `Especialidade` | `CHECK (valor_base > 0)` | Garante a regra no banco, mesmo fora da API. |
+| `consulta_valor_positivo` | `Consulta` | `CHECK (valor > 0)` | Garante a regra no banco, mesmo fora da API. |
+| `consulta_data_status_idx` | `Consulta` | `INDEX (data_hora, status)` | Atende a ordenação padrão por `data_hora` e a checagem de conflito de horário, que busca um intervalo de `data_hora` e ignora as canceladas. |
+
+> A migration `0002` falha se já houver registros com `valor` ou `valor_base` menor ou igual a zero. Corrija-os antes de rodar o `migrate`.
 
 ---
 
@@ -287,7 +368,7 @@ Base da API: `/api/`
 | `PATCH` | `/api/consultas/{id}/` | Atualiza parcialmente uma consulta existente. | `200 OK`, `400 Bad Request`, `404 Not Found` |
 | `DELETE` | `/api/consultas/{id}/` | Remove uma consulta existente. | `204 No Content`, `404 Not Found` |
 | `POST` | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada. | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
-| `GET` | `/api/consultas/resumo/` | Retorna o número total de consultas cadastradas. | `200 OK` |
+| `GET` | `/api/consultas/resumo/` | Retorna o total de consultas e os totais e valores por especialidade e por status. | `200 OK` |
 | `DELETE` | `/api/especialidades/{id}/`, `/api/medicos/{id}/` e `/api/pacientes/{id}/` | Remove o registro. Se estiver em uso (médicos ou consultas vinculados), retorna `409` com mensagem personalizada. | `204 No Content`, `404 Not Found`, `409 Conflict` |
 
 ### Filtros
@@ -436,6 +517,18 @@ Resposta `200 OK`:
 
 ```json
 {
-  "total_consultas": 1
+  "total_consultas": 6,
+  "por_especialidade": [
+    { "especialidade": "Cardiologia", "total": 2, "receita": 550.0 },
+    { "especialidade": "Ortopedia", "total": 2, "receita": 440.0 },
+    { "especialidade": "Pediatria", "total": 2, "receita": 180.0 }
+  ],
+  "por_status": [
+    { "status": "agendada", "total": 3, "valor_total": 700.0 },
+    { "status": "cancelada", "total": 1, "valor_total": 180.0 },
+    { "status": "realizada", "total": 2, "valor_total": 470.0 }
+  ]
 }
 ```
+
+Em `por_especialidade`, `total` inclui todas as consultas, mas `receita` soma apenas as agendadas e realizadas. Em `por_status`, `valor_total` é a soma dos valores de cada status, inclusive das canceladas. Especialidades e status sem consultas não aparecem.
