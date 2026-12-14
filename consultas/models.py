@@ -10,6 +10,15 @@ class Especialidade(models.Model):
 
 	class Meta:
 		ordering = ["nome"]
+		constraints = [
+			models.CheckConstraint(
+				condition=models.Q(valor_base__gt=0),
+				name="especialidade_valor_base_positivo",
+				violation_error_message=(
+					"O valor base da especialidade deve ser maior que zero."
+				),
+			),
+		]
 
 	def __str__(self):
 		return self.nome
@@ -77,6 +86,21 @@ class Consulta(models.Model):
 
 	class Meta:
 		ordering = ["data_hora"]
+		constraints = [
+			models.CheckConstraint(
+				condition=models.Q(valor__gt=0),
+				name="consulta_valor_positivo",
+				violation_error_message="O valor da consulta deve ser maior que zero.",
+			),
+		]
+		indexes = [
+			# Atende a ordenação padrão por data_hora e a checagem de conflito de
+			# horário, que busca um intervalo de data_hora e ignora as canceladas.
+			models.Index(
+				fields=["data_hora", "status"],
+				name="consulta_data_status_idx",
+			),
+		]
 
 	def __str__(self):
 		return f"{self.paciente} - {self.medico} ({self.data_hora})"
