@@ -280,46 +280,116 @@ Base da API: `/api/`
 
 | Verbo | Rota | Descrição | Status |
 |-------|------|-----------|--------|
-| `GET` | `/api/consultas/` | Lista todas as consultas. Aceita os filtros `especialidade`, `especialidade_id`, `status`, `paciente`, `paciente_id`, `medico_id`, `search` e `ordering`. | `200 OK` |
-| `POST` | `/api/consultas/` | Cria uma nova consulta. | `201 Created`, `400 Bad Request` |
-| `GET` | `/api/consultas/{id}/` | Exibe os dados de uma consulta específica. | `200 OK`, `404 Not Found` |
-| `PUT` | `/api/consultas/{id}/` | Substitui todos os dados de uma consulta existente. | `200 OK`, `400 Bad Request`, `404 Not Found` |
-| `PATCH` | `/api/consultas/{id}/` | Atualiza parcialmente uma consulta existente. | `200 OK`, `400 Bad Request`, `404 Not Found` |
-| `DELETE` | `/api/consultas/{id}/` | Remove uma consulta existente. | `204 No Content`, `404 Not Found` |
+| `GET` | `/api/consultas/` | Lista consultas; aceita filtros, busca e ordenação. | `200 OK` |
+| `POST` | `/api/consultas/` | Cria uma consulta. | `201 Created`, `400 Bad Request` |
+| `GET` | `/api/consultas/{id}/` | Exibe uma consulta. | `200 OK`, `404 Not Found` |
+| `PUT` / `PATCH` | `/api/consultas/{id}/` | Substitui ou atualiza parcialmente uma consulta. | `200 OK`, `400 Bad Request`, `404 Not Found` |
+| `DELETE` | `/api/consultas/{id}/` | Remove uma consulta. | `204 No Content`, `404 Not Found` |
 | `POST` | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada. | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
-| `GET` | `/api/consultas/resumo/` | Retorna o número total de consultas cadastradas. | `200 OK` |
-| `DELETE` | `/api/especialidades/{id}/`, `/api/medicos/{id}/` e `/api/pacientes/{id}/` | Remove o registro. Se estiver em uso (médicos ou consultas vinculados), retorna `409` com mensagem personalizada. | `204 No Content`, `404 Not Found`, `409 Conflict` |
+| `GET` | `/api/consultas/resumo/` | Retorna o total de consultas. | `200 OK` |
+| `GET`, `POST` | `/api/especialidades/` | Lista ou cadastra especialidades. | `200 OK`, `201 Created`, `400 Bad Request` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/especialidades/{id}/` | Exibe, atualiza ou remove uma especialidade. | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
+| `GET`, `POST` | `/api/medicos/` | Lista ou cadastra médicos. | `200 OK`, `201 Created`, `400 Bad Request` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/medicos/{id}/` | Exibe, atualiza ou remove um médico. | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
+| `GET`, `POST` | `/api/pacientes/` | Lista ou cadastra pacientes. | `200 OK`, `201 Created`, `400 Bad Request` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/pacientes/{id}/` | Exibe, atualiza ou remove um paciente. | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
 
 ### Filtros
 
 | Parâmetro | Exemplo | Descrição |
 |-----------|---------|-----------|
-| `especialidade` | `/api/consultas/?especialidade=ortopedia` | Filtra pela especialidade da consulta. |
-| `status` | `/api/consultas/?status=realizada` | Filtra pelo status da consulta. |
-| `paciente` | `/api/consultas/?paciente=maria` | Filtra pelo nome do paciente. |
-| `paciente_id` | `/api/consultas/?paciente_id=1` | Filtra pelo ID do paciente. |
-| `medico_id` | `/api/consultas/?medico_id=1` | Filtra pelo ID do médico. |
+| `especialidade` | `/api/consultas/?especialidade=Cardiologia` ou `?especialidade=1` | Filtra pelo nome da especialidade (sem diferenciar maiúsculas/minúsculas) ou pelo ID. |
 | `especialidade_id` | `/api/consultas/?especialidade_id=1` | Filtra pelo ID da especialidade do médico. |
+| `status` | `/api/consultas/?status=realizada` | Filtra pelo status da consulta. |
+| `paciente` | `/api/consultas/?paciente=maria` ou `?paciente=1` | Filtra pelo nome parcial do paciente ou pelo ID. |
+| `paciente_id` | `/api/consultas/?paciente_id=1` | Filtra pelo ID do paciente. |
+| `medico` | `/api/consultas/?medico=joao` ou `?medico=1` | Filtra pelo nome parcial do médico ou pelo ID. |
+| `medico_id` | `/api/consultas/?medico_id=1` | Filtra pelo ID do médico. |
+| `search` | `/api/consultas/?search=maria` | Busca em nome de paciente, nome de médico e observações. |
+| `ordering` | `/api/consultas/?ordering=-valor` | Ordena por campo; use `-` para ordem decrescente. |
 
-Os filtros podem ser combinados na mesma requisição, por exemplo:
+Os filtros podem ser combinados. Os parâmetros `especialidade_id`,
+`paciente_id` e `medico_id` devem ser números inteiros; um valor inválido
+retorna `400 Bad Request`.
 
 ```http
-GET /api/consultas/?especialidade=ortopedia&status=agendada
+GET /api/consultas/?especialidade=Cardiologia&paciente=maria&status=agendada&ordering=-data_hora
 ```
 
-Nos filtros por ID, um valor que não seja número inteiro retorna 400 Bad Request.
+Campos aceitos em `ordering`: `data_hora`, `valor`, `paciente__nome`,
+`medico__especialidade__nome` e `status`. A ordenação padrão é `data_hora`.
+
+### Dados e validações
+
+Os serializers recebem e retornam os campos abaixo. IDs são gerados pelo banco
+e são somente leitura.
+
+| Recurso | Campos graváveis | Validações específicas |
+|---------|------------------|------------------------|
+| Especialidade | `nome`, `descricao`, `valor_base`, `ativa` | `valor_base` precisa ser maior que zero. |
+| Médico | `nome`, `crm`, `telefone`, `ativo`, `especialidade` | `especialidade` é o ID de uma especialidade existente. |
+| Paciente | `nome`, `cpf`, `data_nascimento`, `telefone` | `cpf` precisa conter exatamente 11 dígitos numéricos. |
+| Consulta | `paciente`, `medico`, `data_hora`, `valor`, `status`, `observacoes` | IDs de paciente e médico devem existir; data futura e valor maior que zero. |
+
+Quando o ID de paciente ou médico enviado para uma consulta não existe, a API
+retorna `400 Bad Request` com uma mensagem em português.
+
+Consultas de médicos da mesma especialidade precisam ter pelo menos 30 minutos
+de intervalo. A regra ignora consultas canceladas e a própria consulta durante
+uma atualização por `PUT` ou `PATCH`. Um conflito retorna `400 Bad Request`.
+
+Especialidades com médicos vinculados, médicos com consultas vinculadas e
+pacientes com consultas vinculadas não podem ser excluídos; a resposta é
+`409 Conflict` com uma mensagem em português.
 
 ### Exemplos do CRUD e resumo
 
-**Criar consulta** - `POST /api/consultas/`
+Cadastre primeiro uma especialidade, um médico associado a ela e um paciente.
+Use os IDs retornados nas respostas para criar a consulta.
+
+**Criar especialidade** — `POST /api/especialidades/`
+
+```json
+{
+  "nome": "Cardiologia",
+  "descricao": "Especialidade cardíaca",
+  "valor_base": 200.00,
+  "ativa": true
+}
+```
+
+**Criar médico** — `POST /api/medicos/`
+
+```json
+{
+  "nome": "João da Silva",
+  "crm": "12345",
+  "telefone": "11999999999",
+  "ativo": true,
+  "especialidade": 1
+}
+```
+
+**Criar paciente** — `POST /api/pacientes/`
+
+```json
+{
+  "nome": "Maria Silva",
+  "cpf": "12345678901",
+  "data_nascimento": "1990-01-01",
+  "telefone": "11988888888"
+}
+```
+
+**Criar consulta** — `POST /api/consultas/`
 
 Requisição:
 
 ```json
 {
-  "paciente_nome": "Maria Silva",
-  "especialidade": "cardiologia",
-  "data_hora": "2026-12-10T14:30:00-03:00",
+  "paciente": 1,
+  "medico": 1,
+  "data_hora": "2026-12-20T14:30:00-03:00",
   "valor": 200.0,
   "observacoes": "Primeira consulta"
 }
@@ -330,9 +400,9 @@ Resposta `201 Created`:
 ```json
 {
   "id": 1,
-  "paciente_nome": "Maria Silva",
-  "especialidade": "cardiologia",
-  "data_hora": "2026-12-10T14:30:00-03:00",
+  "paciente": 1,
+  "medico": 1,
+  "data_hora": "2026-12-20T14:30:00-03:00",
   "valor": 200.0,
   "status": "agendada",
   "observacoes": "Primeira consulta"
@@ -347,9 +417,9 @@ Resposta `200 OK`:
 [
   {
     "id": 1,
-    "paciente_nome": "Maria Silva",
-    "especialidade": "cardiologia",
-    "data_hora": "2026-12-10T14:30:00-03:00",
+    "paciente": 1,
+    "medico": 1,
+    "data_hora": "2026-12-20T14:30:00-03:00",
     "valor": 200.0,
     "status": "agendada",
     "observacoes": "Primeira consulta"
@@ -364,9 +434,9 @@ Resposta `200 OK`:
 ```json
 {
   "id": 1,
-  "paciente_nome": "Maria Silva",
-  "especialidade": "cardiologia",
-  "data_hora": "2026-12-10T14:30:00-03:00",
+  "paciente": 1,
+  "medico": 1,
+  "data_hora": "2026-12-20T14:30:00-03:00",
   "valor": 200.0,
   "status": "agendada",
   "observacoes": "Primeira consulta"
@@ -379,9 +449,9 @@ Requisição:
 
 ```json
 {
-  "paciente_nome": "Maria Silva",
-  "especialidade": "dermatologia",
-  "data_hora": "2026-12-12T10:00:00-03:00",
+  "paciente": 1,
+  "medico": 2,
+  "data_hora": "2026-12-22T10:00:00-03:00",
   "valor": 250.0,
   "status": "agendada",
   "observacoes": "Horário remarcado"
@@ -393,9 +463,9 @@ Resposta `200 OK`:
 ```json
 {
   "id": 1,
-  "paciente_nome": "Maria Silva",
-  "especialidade": "dermatologia",
-  "data_hora": "2026-12-12T10:00:00-03:00",
+  "paciente": 1,
+  "medico": 2,
+  "data_hora": "2026-12-22T10:00:00-03:00",
   "valor": 250.0,
   "status": "agendada",
   "observacoes": "Horário remarcado"
@@ -417,9 +487,9 @@ Resposta `200 OK`:
 ```json
 {
   "id": 1,
-  "paciente_nome": "Maria Silva",
-  "especialidade": "dermatologia",
-  "data_hora": "2026-12-12T10:00:00-03:00",
+  "paciente": 1,
+  "medico": 2,
+  "data_hora": "2026-12-22T10:00:00-03:00",
   "valor": 300.0,
   "status": "agendada",
   "observacoes": "Horário remarcado"
