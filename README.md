@@ -21,7 +21,7 @@ API REST desenvolvida com **Django** e **Django REST Framework** para o agendame
 
 - Python 3.12+
 - [uv](https://docs.astral.sh/uv/)
-- Docker e Docker Compose
+- Docker e Docker Compose *(utilizamos `mysql:8.4` no `docker-compose.yml` porque o Django 6.1 exige MySQL 8.4 ou superior)*
 - No Ubuntu/Debian (para compilar o `mysqlclient`): `sudo apt install -y pkg-config default-libmysqlclient-dev`
 
 ---
@@ -128,10 +128,10 @@ Resposta `200 OK`:
 ```json
 {
   "id": 1,
-  "paciente_nome": "Maria Silva",
-  "especialidade": "cardiologia",
-  "data_hora": "2026-12-10T14:30:00-03:00",
-  "valor": 200.0,
+  "paciente": 1,
+  "medico": 1,
+  "data_hora": "2026-12-20T14:30:00-03:00",
+  "valor": "200.00",
   "status": "cancelada",
   "observacoes": ""
 }
@@ -175,10 +175,10 @@ Resposta `200 OK`:
 [
   {
     "id": 1,
-    "paciente_nome": "Maria Silva",
-    "especialidade": "cardiologia",
-    "data_hora": "2026-12-10T14:30:00-03:00",
-    "valor": 200.0,
+    "paciente": 1,
+    "medico": 1,
+    "data_hora": "2026-12-20T14:30:00-03:00",
+    "valor": "200.00",
     "status": "agendada",
     "observacoes": ""
   }
@@ -288,11 +288,11 @@ Base da API: `/api/`
 | `POST` | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada. | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
 | `GET` | `/api/consultas/resumo/` | Retorna o total de consultas. | `200 OK` |
 | `GET`, `POST` | `/api/especialidades/` | Lista ou cadastra especialidades. | `200 OK`, `201 Created`, `400 Bad Request` |
-| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/especialidades/{id}/` | Exibe, atualiza ou remove uma especialidade. | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/especialidades/{id}/` | Exibe, atualiza ou remove uma especialidade (`409` se houver médicos vinculados). | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
 | `GET`, `POST` | `/api/medicos/` | Lista ou cadastra médicos. | `200 OK`, `201 Created`, `400 Bad Request` |
-| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/medicos/{id}/` | Exibe, atualiza ou remove um médico. | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/medicos/{id}/` | Exibe, atualiza ou remove um médico (`409` se houver consultas vinculadas). | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
 | `GET`, `POST` | `/api/pacientes/` | Lista ou cadastra pacientes. | `200 OK`, `201 Created`, `400 Bad Request` |
-| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/pacientes/{id}/` | Exibe, atualiza ou remove um paciente. | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/pacientes/{id}/` | Exibe, atualiza ou remove um paciente (`409` se houver consultas vinculadas). | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
 
 ### Filtros
 
@@ -347,41 +347,94 @@ pacientes com consultas vinculadas não podem ser excluídos; a resposta é
 Cadastre primeiro uma especialidade, um médico associado a ela e um paciente.
 Use os IDs retornados nas respostas para criar a consulta.
 
-**Criar especialidade** — `POST /api/especialidades/`
+**Criar especialidade** - `POST /api/especialidades/`
+
+Requisição:
 
 ```json
 {
   "nome": "Cardiologia",
   "descricao": "Especialidade cardíaca",
-  "valor_base": 200.00,
+  "valor_base": "250.00",
   "ativa": true
 }
 ```
 
-**Criar médico** — `POST /api/medicos/`
+Resposta `201 Created`:
 
 ```json
 {
-  "nome": "João da Silva",
-  "crm": "12345",
-  "telefone": "11999999999",
+  "id": 1,
+  "nome": "Cardiologia",
+  "descricao": "Especialidade cardíaca",
+  "valor_base": "250.00",
+  "ativa": true
+}
+```
+
+**Criar médico** - `POST /api/medicos/`
+
+Requisição:
+
+```json
+{
+  "nome": "Dra. Ana Costa",
+  "crm": "CRM-MA 1001",
+  "telefone": "98999990001",
   "ativo": true,
   "especialidade": 1
 }
 ```
 
-**Criar paciente** — `POST /api/pacientes/`
+Resposta `201 Created`:
+
+```json
+{
+  "id": 1,
+  "nome": "Dra. Ana Costa",
+  "crm": "CRM-MA 1001",
+  "telefone": "98999990001",
+  "ativo": true,
+  "especialidade": 1
+}
+```
+
+**Criar paciente** - `POST /api/pacientes/`
+
+Requisição:
 
 ```json
 {
   "nome": "Maria Silva",
   "cpf": "12345678901",
-  "data_nascimento": "1990-01-01",
-  "telefone": "11988888888"
+  "data_nascimento": "1990-05-20",
+  "telefone": "98999990002"
 }
 ```
 
-**Criar consulta** — `POST /api/consultas/`
+Resposta `201 Created`:
+
+```json
+{
+  "id": 1,
+  "nome": "Maria Silva",
+  "cpf": "12345678901",
+  "data_nascimento": "1990-05-20",
+  "telefone": "98999990002"
+}
+```
+
+**Excluir registro em uso (PROTECT)** - `DELETE /api/medicos/1/`
+
+Resposta `409 Conflict`:
+
+```json
+{
+  "detail": "Não é possível excluir esse médico(a), pois tem consultas vinculadas a ele(a)."
+}
+```
+
+**Criar consulta** - `POST /api/consultas/`
 
 Requisição:
 
@@ -390,7 +443,7 @@ Requisição:
   "paciente": 1,
   "medico": 1,
   "data_hora": "2026-12-20T14:30:00-03:00",
-  "valor": 200.0,
+  "valor": "200.00",
   "observacoes": "Primeira consulta"
 }
 ```
@@ -403,7 +456,7 @@ Resposta `201 Created`:
   "paciente": 1,
   "medico": 1,
   "data_hora": "2026-12-20T14:30:00-03:00",
-  "valor": 200.0,
+  "valor": "200.00",
   "status": "agendada",
   "observacoes": "Primeira consulta"
 }
@@ -420,7 +473,7 @@ Resposta `200 OK`:
     "paciente": 1,
     "medico": 1,
     "data_hora": "2026-12-20T14:30:00-03:00",
-    "valor": 200.0,
+    "valor": "200.00",
     "status": "agendada",
     "observacoes": "Primeira consulta"
   }
@@ -437,7 +490,7 @@ Resposta `200 OK`:
   "paciente": 1,
   "medico": 1,
   "data_hora": "2026-12-20T14:30:00-03:00",
-  "valor": 200.0,
+  "valor": "200.00",
   "status": "agendada",
   "observacoes": "Primeira consulta"
 }
@@ -452,7 +505,7 @@ Requisição:
   "paciente": 1,
   "medico": 2,
   "data_hora": "2026-12-22T10:00:00-03:00",
-  "valor": 250.0,
+  "valor": "250.00",
   "status": "agendada",
   "observacoes": "Horário remarcado"
 }
@@ -466,7 +519,7 @@ Resposta `200 OK`:
   "paciente": 1,
   "medico": 2,
   "data_hora": "2026-12-22T10:00:00-03:00",
-  "valor": 250.0,
+  "valor": "250.00",
   "status": "agendada",
   "observacoes": "Horário remarcado"
 }
@@ -478,7 +531,7 @@ Requisição:
 
 ```json
 {
-  "valor": 300.0
+  "valor": "300.00"
 }
 ```
 
@@ -490,7 +543,7 @@ Resposta `200 OK`:
   "paciente": 1,
   "medico": 2,
   "data_hora": "2026-12-22T10:00:00-03:00",
-  "valor": 300.0,
+  "valor": "300.00",
   "status": "agendada",
   "observacoes": "Horário remarcado"
 }
