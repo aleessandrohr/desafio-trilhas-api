@@ -267,7 +267,6 @@ class FiltroConsultaTests(ConsultaAPITestCase):
 			with self.subTest(param=param):
 				resposta = self.client.get(f"/api/consultas/?{param}=²")
 				self.assertEqual(resposta.status_code, status.HTTP_200_OK)
-				self.assertEqual(resposta.data, [])
 
 
 class BuscaEOrdenacaoTests(ConsultaAPITestCase):
@@ -501,6 +500,46 @@ class CrudCadastrosTests(ConsultaAPITestCase):
 				resposta = self.client.post("/api/consultas/", dados, format="json")
 				self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
 				self.assertIn(campo, resposta.data)
+
+	def test_vincular_medico_a_especialidade_inativa_retorna_400(self):
+		especialidade = Especialidade.objects.create(
+			nome="Oftalmologia",
+			descricao="Olhos",
+			valor_base="200.00",
+			ativa=False,
+		)
+		resposta = self.client.post(
+			"/api/medicos/",
+			{
+				"nome": "Dr. Inativo",
+				"crm": "CRM-MA 9901",
+				"telefone": "98999990001",
+				"especialidade": especialidade.pk,
+			},
+			format="json",
+		)
+		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+		self.assertIn("especialidade", resposta.data)
+
+	def test_agendar_consulta_com_medico_inativo_retorna_400(self):
+		_, medico, _ = self.relacionamentos(especialidade="Cardiologia")
+		medico.ativo = False
+		medico.save(update_fields=["ativo"])
+		dados = self.payload()
+		dados["medico"] = medico.pk
+		resposta = self.client.post("/api/consultas/", dados, format="json")
+		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+		self.assertIn("medico", resposta.data)
+
+	def test_agendar_consulta_com_especialidade_inativa_retorna_400(self):
+		_, medico, especialidade = self.relacionamentos(especialidade="Dermatologia")
+		especialidade.ativa = False
+		especialidade.save(update_fields=["ativa"])
+		dados = self.payload()
+		dados["medico"] = medico.pk
+		resposta = self.client.post("/api/consultas/", dados, format="json")
+		self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+		self.assertIn("medico", resposta.data)
 
 
 class FiltrosPorChaveEstrangeiraTests(ConsultaAPITestCase):

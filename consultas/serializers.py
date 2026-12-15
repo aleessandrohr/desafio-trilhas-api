@@ -26,6 +26,13 @@ class MedicoSerializer(serializers.ModelSerializer):
 		fields = ["id", "nome", "crm", "telefone", "ativo", "especialidade"]
 		read_only_fields = ["id"]
 
+	def validate_especialidade(self, value):
+		if not value.ativa:
+			raise serializers.ValidationError(
+				"Não é possível vincular um médico a uma especialidade inativa."
+			)
+		return value
+
 
 class PacienteSerializer(serializers.ModelSerializer):
 	class Meta:
@@ -107,6 +114,17 @@ class ConsultaSerializer(serializers.ModelSerializer):
 			)
 
 		return attrs
+
+	def validate_medico(self, value):
+		if not value.ativo:
+			raise serializers.ValidationError(
+				"Não é possível agendar consulta com um médico inativo."
+			)
+		if not value.especialidade.ativa:
+			raise serializers.ValidationError(
+				"Não é possível agendar consulta para uma especialidade inativa."
+			)
+		return value
 
 	def validate_data_hora(self, value):
 		if value <= timezone.now():
