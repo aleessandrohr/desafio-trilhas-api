@@ -262,6 +262,13 @@ class FiltroConsultaTests(ConsultaAPITestCase):
 		self.assertEqual(len(resposta.data), 1)
 		self.assertEqual(self.nome_paciente(resposta.data[0]), "Maria Silva")
 
+	def test_filtro_com_caractere_numerico_unicode_nao_gera_500(self):
+		for param in ("especialidade", "paciente", "medico"):
+			with self.subTest(param=param):
+				resposta = self.client.get(f"/api/consultas/?{param}=²")
+				self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+				self.assertEqual(resposta.data, [])
+
 
 class BuscaEOrdenacaoTests(ConsultaAPITestCase):
 	def setUp(self):

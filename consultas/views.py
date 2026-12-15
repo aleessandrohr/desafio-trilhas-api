@@ -89,7 +89,7 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		# Aceita ID da FK e mantém compatibilidade com filtros textuais da Entrega 1.
 		especialidade = params.get("especialidade")
 		if especialidade:
-			if especialidade.isdigit():
+			if especialidade.isascii() and especialidade.isdigit():
 				queryset = queryset.filter(medico__especialidade_id=int(especialidade))
 			else:
 				queryset = queryset.filter(
@@ -103,14 +103,14 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 
 		paciente = params.get("paciente")
 		if paciente:
-			if paciente.isdigit():
+			if paciente.isascii() and paciente.isdigit():
 				queryset = queryset.filter(paciente_id=int(paciente))
 			else:
 				queryset = queryset.filter(paciente__nome__icontains=paciente)
 
 		medico = params.get("medico")
 		if medico:
-			if medico.isdigit():
+			if medico.isascii() and medico.isdigit():
 				queryset = queryset.filter(medico_id=int(medico))
 			else:
 				queryset = queryset.filter(medico__nome__icontains=medico)
