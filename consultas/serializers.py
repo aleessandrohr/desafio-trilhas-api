@@ -95,14 +95,11 @@ class ConsultaSerializer(serializers.ModelSerializer):
 			return attrs
 
 		intervalo = timedelta(minutes=30)
-		conflitos = (
-			Consulta.objects.filter(
-				medico__especialidade=medico.especialidade,
-				data_hora__gt=data_hora - intervalo,
-				data_hora__lt=data_hora + intervalo,
-			)
-			.exclude(status=Consulta.CANCELADA)
-		)
+		conflitos = Consulta.objects.filter(
+			medico__especialidade=medico.especialidade,
+			data_hora__gt=data_hora - intervalo,
+			data_hora__lt=data_hora + intervalo,
+		).exclude(status=Consulta.CANCELADA)
 
 		if self.instance is not None:
 			conflitos = conflitos.exclude(pk=self.instance.pk)

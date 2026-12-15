@@ -486,7 +486,11 @@ class CrudCadastrosTests(ConsultaAPITestCase):
 			with self.subTest(valor=valor):
 				resposta = self.client.post(
 					"/api/especialidades/",
-					{"nome": f"Especialidade {valor}", "descricao": "Teste", "valor_base": valor},
+					{
+						"nome": f"Especialidade {valor}",
+						"descricao": "Teste",
+						"valor_base": valor,
+					},
 					format="json",
 				)
 				self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
@@ -559,7 +563,9 @@ class FiltrosPorChaveEstrangeiraTests(ConsultaAPITestCase):
 		self.assertEqual([item["id"] for item in resposta.data], [self.consulta_a.pk])
 
 	def test_filtro_por_id_medico(self):
-		resposta = self.client.get(f"/api/consultas/?medico={self.consulta_b.medico_id}")
+		resposta = self.client.get(
+			f"/api/consultas/?medico={self.consulta_b.medico_id}"
+		)
 		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
 		self.assertEqual([item["id"] for item in resposta.data], [self.consulta_b.pk])
 

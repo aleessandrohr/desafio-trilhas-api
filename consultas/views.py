@@ -4,7 +4,6 @@ from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-
 from .models import Consulta, Especialidade, Medico, Paciente
 from .serializers import (
 	ConsultaSerializer,
@@ -15,7 +14,9 @@ from .serializers import (
 
 
 class ExclusaoProtegidaMixin:
-	mensagem_protecao = "Não é possivel excluir esse registro, pois ele ainda está em uso."
+	mensagem_protecao = (
+		"Não é possível excluir esse registro, pois ele ainda está em uso."
+	)
 
 	def destroy(self, request, *args, **kwargs):
 		try:
@@ -25,6 +26,7 @@ class ExclusaoProtegidaMixin:
 				{"detail": self.mensagem_protecao},
 				status=status.HTTP_409_CONFLICT,
 			)
+
 
 class EspecialidadeViewSet(ExclusaoProtegidaMixin, viewsets.ModelViewSet):
 	queryset = Especialidade.objects.all()
@@ -38,7 +40,7 @@ class MedicoViewSet(ExclusaoProtegidaMixin, viewsets.ModelViewSet):
 	queryset = Medico.objects.all()
 	serializer_class = MedicoSerializer
 	mensagem_protecao = (
-		"Não é possivel excluir esse médico(a), pois tem consultas vinculadas a ele(a)."
+		"Não é possível excluir esse médico(a), pois tem consultas vinculadas a ele(a)."
 	)
 
 
@@ -78,12 +80,10 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		except ValueError:
 			raise ValidationError(
 				{nome: f"O parâmetro {nome} deve ser um número inteiro."}
-			)
+			) from None
 
 	def get_queryset(self):
-		queryset = Consulta.objects.select_related(
-			"paciente", "medico__especialidade"
-		)
+		queryset = Consulta.objects.select_related("paciente", "medico__especialidade")
 		params = self.request.query_params
 
 		# Aceita ID da FK e mantém compatibilidade com filtros textuais da Entrega 1.
@@ -114,7 +114,6 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 				queryset = queryset.filter(medico_id=int(medico))
 			else:
 				queryset = queryset.filter(medico__nome__icontains=medico)
-
 
 		# Filtro por id do paciente (Exemplo: consultas/?paciente_id=1)
 		paciente_id = self.parametro_id("paciente_id")
