@@ -1,0 +1,188 @@
+[
+	{
+		"model": "consultas.especialidade",
+		"pk": 1,
+		"fields": {
+			"nome": "Cardiologia",
+			"descricao": "Diagnóstico e tratamento de doenças do coração.",
+			"valor_base": "250.00",
+			"ativa": true
+		}
+	},
+	{
+		"model": "consultas.especialidade",
+		"pk": 2,
+		"fields": {
+			"nome": "Ortopedia",
+			"descricao": "Tratamento de ossos, músculos e articulações.",
+			"valor_base": "220.00",
+			"ativa": true
+		}
+	},
+	{
+		"model": "consultas.especialidade",
+		"pk": 3,
+		"fields": {
+			"nome": "Pediatria",
+			"descricao": "Atendimento a crianças e adolescentes.",
+			"valor_base": "180.00",
+			"ativa": true
+		}
+	},
+	{
+		"model": "consultas.medico",
+		"pk": 1,
+		"fields": {
+			"nome": "Dra. Ana Costa",
+			"crm": "CRM-MA 1001",
+			"telefone": "98900001001",
+			"ativo": true,
+			"especialidade": 1
+		}
+	},
+	{
+		"model": "consultas.medico",
+		"pk": 2,
+		"fields": {
+			"nome": "Dr. Bruno Lima",
+			"crm": "CRM-MA 1002",
+			"telefone": "98900001002",
+			"ativo": true,
+			"especialidade": 2
+		}
+	},
+	{
+		"model": "consultas.medico",
+		"pk": 3,
+		"fields": {
+			"nome": "Dra. Carla Mendes",
+			"crm": "CRM-MA 1003",
+			"telefone": "98900001003",
+			"ativo": true,
+			"especialidade": 3
+		}
+	},
+	{
+		"model": "consultas.medico",
+		"pk": 4,
+		"fields": {
+			"nome": "Dr. Diego Rocha",
+			"crm": "CRM-MA 1004",
+			"telefone": "98900001004",
+			"ativo": true,
+			"especialidade": 1
+		}
+	},
+	{
+		"model": "consultas.paciente",
+		"pk": 1,
+		"fields": {
+			"nome": "Maria Silva",
+			"cpf": "00000000001",
+			"data_nascimento": "1990-05-20",
+			"telefone": "98900002001"
+		}
+	},
+	{
+		"model": "consultas.paciente",
+		"pk": 2,
+		"fields": {
+			"nome": "João Souza",
+			"cpf": "00000000002",
+			"data_nascimento": "1985-11-02",
+			"telefone": "98900002002"
+		}
+	},
+	{
+		"model": "consultas.paciente",
+		"pk": 3,
+		"fields": {
+			"nome": "Pedro Alves",
+			"cpf": "00000000003",
+			"data_nascimento": "2015-03-14",
+			"telefone": "98900002003"
+		}
+	},
+	{
+		"model": "consultas.paciente",
+		"pk": 4,
+		"fields": {
+			"nome": "Beatriz Santos",
+			"cpf": "00000000004",
+			"data_nascimento": "1978-08-30",
+			"telefone": "98900002004"
+		}
+	},
+	{
+		"model": "consultas.consulta",
+		"pk": 1,
+		"fields": {
+			"paciente": 1,
+			"medico": 1,
+			"data_hora": "2026-11-10T09:00:00-03:00",
+			"valor": "250.00",
+			"status": "realizada",
+			"observacoes": "Primeira consulta"
+		}
+	},
+	{
+		"model": "consultas.consulta",
+		"pk": 2,
+		"fields": {
+			"paciente": 2,
+			"medico": 2,
+			"data_hora": "2026-11-12T14:30:00-03:00",
+			"valor": "220.00",
+			"status": "realizada",
+			"observacoes": "Retorno de exame"
+		}
+	},
+	{
+		"model": "consultas.consulta",
+		"pk": 3,
+		"fields": {
+			"paciente": 3,
+			"medico": 3,
+			"data_hora": "2026-11-20T10:00:00-03:00",
+			"valor": "180.00",
+			"status": "cancelada",
+			"observacoes": "Cancelada pelo responsável"
+		}
+	},
+	{
+		"model": "consultas.consulta",
+		"pk": 4,
+		"fields": {
+			"paciente": 4,
+			"medico": 4,
+			"data_hora": "2027-03-15T08:30:00-03:00",
+			"valor": "300.00",
+			"status": "agendada",
+			"observacoes": ""
+		}
+	},
+	{
+		"model": "consultas.consulta",
+		"pk": 5,
+		"fields": {
+			"paciente": 1,
+			"medico": 2,
+			"data_hora": "2027-03-16T15:00:00-03:00",
+			"valor": "220.00",
+			"status": "agendada",
+			"observacoes": "Dor no joelho"
+		}
+	},
+	{
+		"model": "consultas.consulta",
+		"pk": 6,
+		"fields": {
+			"paciente": 3,
+			"medico": 3,
+			"data_hora": "2027-03-17T11:00:00-03:00",
+			"valor": "180.00",
+			"status": "agendada",
+			"observacoes": "Consulta remarcada"
+		}
+	}
+]

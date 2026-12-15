@@ -1,4 +1,4 @@
-from django.db.models import ProtectedError
+from django.db.models import Count, F, ProtectedError, Q, Sum
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import ValidationError
@@ -159,6 +159,25 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 
 @api_view(["GET"])
 def resumo_consultas(request):
-	# Conta as consultas cadastradas e retorna o total em formato JSON.
-	total = Consulta.objects.count()
-	return Response({"total_consultas": total})
+	# Retorna o total geral e os totais agrupados por especialidade e por status.
+	por_especialidade = (
+		Consulta.objects.values(especialidade=F("medico__especialidade__nome"))
+		.annotate(
+			total=Count("id"),
+			# Consultas canceladas contam no total, mas não geram receita.
+			receita=Sum("valor", filter=~Q(status=Consulta.CANCELADA), default=0),
+		)
+		.order_by("especialidade")
+	)
+	por_status = (
+		Consulta.objects.values("status")
+		.annotate(total=Count("id"), valor_total=Sum("valor"))
+		.order_by("status")
+	)
+	return Response(
+		{
+			"total_consultas": Consulta.objects.count(),
+			"por_especialidade": list(por_especialidade),
+			"por_status": list(por_status),
+		}
+	)

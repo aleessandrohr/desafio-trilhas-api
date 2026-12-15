@@ -1,5 +1,9 @@
 from datetime import timedelta
+from decimal import Decimal
 
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -358,7 +362,56 @@ class ResumoConsultaTests(ConsultaAPITestCase):
 		self.criar_consulta(paciente_nome="Outro")
 		resposta = self.client.get("/api/consultas/resumo/")
 		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
-		self.assertEqual(resposta.data, {"total_consultas": 2})
+		self.assertEqual(resposta.data["total_consultas"], 2)
+
+	def test_resumo_sem_consultas_retorna_listas_vazias(self):
+		resposta = self.client.get("/api/consultas/resumo/")
+		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+		self.assertEqual(
+			resposta.data,
+			{"total_consultas": 0, "por_especialidade": [], "por_status": []},
+		)
+
+	def test_resumo_agrupa_por_especialidade_sem_receita_de_canceladas(self):
+		self.criar_consulta(valor=200)
+		self.criar_consulta(valor=150.50, status=Consulta.REALIZADA)
+		self.criar_consulta(valor=999, status=Consulta.CANCELADA)
+		self.criar_consulta(
+			especialidade="Ortopedia", valor=300, status=Consulta.CANCELADA
+		)
+		resposta = self.client.get("/api/consultas/resumo/")
+		self.assertEqual(
+			resposta.data["por_especialidade"],
+			[
+				{
+					"especialidade": "Cardiologia",
+					"total": 3,
+					"receita": Decimal("350.50"),
+				},
+				{"especialidade": "Ortopedia", "total": 1, "receita": Decimal("0")},
+			],
+		)
+
+	def test_resumo_agrupa_por_status(self):
+		self.criar_consulta(valor=200)
+		self.criar_consulta(especialidade="Ortopedia", valor=100)
+		self.criar_consulta(valor=300, status=Consulta.REALIZADA)
+		resposta = self.client.get("/api/consultas/resumo/")
+		self.assertEqual(
+			resposta.data["por_status"],
+			[
+				{
+					"status": Consulta.AGENDADA,
+					"total": 2,
+					"valor_total": Decimal("300"),
+				},
+				{
+					"status": Consulta.REALIZADA,
+					"total": 1,
+					"valor_total": Decimal("300"),
+				},
+			],
+		)
 
 
 class CrudCadastrosTests(ConsultaAPITestCase):
@@ -594,3 +647,55 @@ class ExclusaoProtegidaTests(ConsultaAPITestCase):
 		consulta = self.criar_consulta()
 		resposta = self.client.delete(f"/api/pacientes/{consulta.paciente_id}/")
 		self.assertEqual(resposta.status_code, status.HTTP_409_CONFLICT)
+
+
+class ConstraintsTests(ConsultaAPITestCase):
+	def test_banco_rejeita_valor_zero_ou_negativo(self):
+		consulta = self.criar_consulta()
+		for valor in (0, -10):
+			with self.subTest(valor=valor):
+				with self.assertRaises(IntegrityError), transaction.atomic():
+					Consulta.objects.filter(pk=consulta.pk).update(valor=valor)
+
+	def test_banco_rejeita_valor_base_zero_ou_negativo(self):
+		for valor in (0, -10):
+			with self.subTest(valor=valor):
+				with self.assertRaises(IntegrityError), transaction.atomic():
+					Especialidade.objects.create(
+						nome="Neurologia",
+						descricao="Sistema nervoso",
+						valor_base=valor,
+					)
+
+
+class AdminInlinesTests(ConsultaAPITestCase):
+	def setUp(self):
+		self.client.force_login(
+			get_user_model().objects.create_superuser("admin", password="admin")
+		)
+		self.consulta = self.criar_consulta()
+
+	def test_telas_de_edicao_exibem_inlines(self):
+		medico = self.consulta.medico
+		casos = (
+			("especialidade", medico.especialidade_id, "medicos-0-id"),
+			("medico", medico.pk, "consultas-0-id"),
+			("paciente", self.consulta.paciente_id, "consultas-0-id"),
+		)
+		for model, pk, campo in casos:
+			with self.subTest(model=model):
+				resposta = self.client.get(
+					reverse(f"admin:consultas_{model}_change", args=[pk])
+				)
+				self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+				self.assertContains(resposta, f'name="{campo}"')
+
+
+class FixtureDadosIniciaisTests(APITestCase):
+	fixtures = ["dados_iniciais"]
+
+	def test_fixture_carrega_as_quatro_tabelas(self):
+		self.assertEqual(Especialidade.objects.count(), 3)
+		self.assertEqual(Medico.objects.count(), 4)
+		self.assertEqual(Paciente.objects.count(), 4)
+		self.assertEqual(Consulta.objects.count(), 6)
