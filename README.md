@@ -311,6 +311,13 @@ erDiagram
     }
 ```
 
+### Evidência visual no DBeaver
+
+A captura abaixo mostra as quatro tabelas do aplicativo no navegador do banco
+e o diagrama ER gerado pelo DBeaver:
+
+![Tabelas e diagrama ER no DBeaver](docs/dbeaver-tabelas-e-diagrama.png)
+
 ### Relacionamentos e `on_delete`
 
 | Relação | FK | `on_delete` | Motivo |
