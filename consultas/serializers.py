@@ -71,6 +71,13 @@ class ConsultaSerializer(serializers.ModelSerializer):
 		read_only_fields = ["id"]
 
 	def validate(self, attrs):
+		status_consulta = attrs.get(
+			"status",
+			self.instance.status if self.instance else Consulta.AGENDADA,
+		)
+		if status_consulta == Consulta.CANCELADA:
+			return attrs
+
 		data_hora = attrs.get(
 			"data_hora",
 			self.instance.data_hora if self.instance else None,

@@ -198,6 +198,45 @@ class ValidacaoConsultaTests(ConsultaAPITestCase):
 		resposta = self.client.post("/api/consultas/", dados, format="json")
 		self.assertEqual(resposta.status_code, status.HTTP_201_CREATED)
 
+	def test_editar_consulta_cancelada_com_horario_reutilizado_retorna_200(self):
+		horario = timezone.now() + timedelta(days=3)
+		cancelada = self.criar_consulta(
+			especialidade="Cardiologia",
+			data_hora=horario,
+			status=Consulta.CANCELADA,
+		)
+		self.criar_consulta(especialidade="Cardiologia", data_hora=horario)
+		resposta = self.client.patch(
+			f"/api/consultas/{cancelada.id}/",
+			{"observacoes": "Paciente remarcou"},
+			format="json",
+		)
+		self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+
+	def test_intervalo_30_minutos_mesma_especialidade(self):
+		horario = timezone.now() + timedelta(days=3)
+		self.criar_consulta(especialidade="Cardiologia", data_hora=horario)
+
+		conflito = self.client.post(
+			"/api/consultas/",
+			self.payload(
+				especialidade="Cardiologia",
+				data_hora=(horario + timedelta(minutes=15)).isoformat(),
+			),
+			format="json",
+		)
+		self.assertEqual(conflito.status_code, status.HTTP_400_BAD_REQUEST)
+
+		livre = self.client.post(
+			"/api/consultas/",
+			self.payload(
+				especialidade="Cardiologia",
+				data_hora=(horario + timedelta(minutes=30)).isoformat(),
+			),
+			format="json",
+		)
+		self.assertEqual(livre.status_code, status.HTTP_201_CREATED)
+
 
 class FiltroConsultaTests(ConsultaAPITestCase):
 	def setUp(self):
