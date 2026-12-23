@@ -99,6 +99,11 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		# Filtro por status (Exemplo: consultas/?status=agendada)
 		status_consulta = params.get("status")
 		if status_consulta:
+			status_validos = [valor for valor, _ in Consulta.STATUS_CHOICES]
+			if status_consulta not in status_validos:
+				raise ValidationError(
+					{"status": f"Status inválido. Utilize um destes status: {', '.join(status_validos)}."}
+				)
 			queryset = queryset.filter(status=status_consulta)
 
 		paciente = params.get("paciente")
