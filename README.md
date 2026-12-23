@@ -318,6 +318,24 @@ e o diagrama ER gerado pelo DBeaver:
 
 ![Tabelas e diagrama ER no DBeaver](docs/dbeaver-tabelas-e-diagrama.png)
 
+#### Prints individuais (Entrega 2)
+
+**Tabela `consultas_especialidade`:**
+
+![Especialidades no DBeaver](docs/dbeaver-especialidade.png)
+
+**Tabela `consultas_medico`:**
+
+![Médicos no DBeaver](docs/dbeaver-medico.png)
+
+**Tabela `consultas_paciente`:**
+
+![Pacientes no DBeaver](docs/dbeaver-paciente.png)
+
+**Tabela `consultas_consulta`:**
+
+![Consultas no DBeaver](docs/dbeaver-consulta.png)
+
 ### Relacionamentos e `on_delete`
 
 | Relação | FK | `on_delete` | Motivo |
