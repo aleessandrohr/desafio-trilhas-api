@@ -69,7 +69,6 @@ class ConsultaViewSet(viewsets.ModelViewSet):
 		"status",
 	]
 	# Sem ?ordering=, mantém a ordenação padrão do model (data_hora).
-	ordering = ["data_hora"]
 
 	def parametro_id(self, nome):
 		valor = self.request.query_params.get(nome)
