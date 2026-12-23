@@ -1,21 +1,21 @@
-## Grupo
-
-**Tema:** Clínica Médica (consultas)
-**Grupo:** 11
-
-### Integrantes
-
-- Alessandro Henrique Ramos
-- Pytwer Nevison Carvalho Martins
-- Jaime Victor Azevedo Carneiro Santos
-- Luis Carlos Colins Soares
-- Laertty Lima Bizerra
-
----
-
 # Desafio Trilhas API — Clínica Médica
 
-API REST desenvolvida com **Django** e **Django REST Framework** para o agendamento de consultas de uma clínica médica, gerenciada com **uv** e padronizada com **Ruff**. O sistema evita horários duplicados na mesma especialidade, valida datas passadas e valores inválidos, e permite filtrar, buscar, ordenar e cancelar consultas.
+API REST desenvolvida com **Django** e **Django REST Framework** para o agendamento de consultas de uma clínica médica, usando **MySQL 8.4** em Docker, gerenciada com **uv** e padronizada com **Ruff**. O sistema controla cadastros de especialidades, médicos, pacientes e consultas, evita conflitos de horário em uma janela de 30 minutos na mesma especialidade, valida datas passadas e valores inválidos, e oferece filtros, busca, ordenação, resumo agregado e cancelamento com regras de negócio.
+
+## Grupo
+
+**Tema:** Clínica Médica (`consultas`)  
+**Grupo:** 11
+
+### Integrantes e papéis
+
+- **Alessandro Henrique Ramos** — Líder / Integrador (estrutura inicial com `uv` e `Ruff`, Docker Compose, MySQL, `.env`, revisão de PRs e documentação geral)
+- **Jaime Victor Azevedo Carneiro Santos** — Modelagem (models `Especialidade`, `Medico`, `Paciente` e `Consulta`, migrations, Django Admin e documentação do modelo de dados)
+- **Pytwer Nevison Carvalho Martins** — API (serializers, validações, viewsets, rotas e documentação de endpoints)
+- **Laertty Lima Bizerra** — API / Filtros e integridade (filtros por relacionamento e texto, `select_related`, tratamento `409 Conflict` para `PROTECT` e documentação de filtros)
+- **Luis Carlos Colins Soares** — Qualidade e extras (ação `cancelar`, busca e ordenação, agregações no `/resumo/`, constraints, inlines, fixture, prints, evidência no DBeaver e suíte de testes automatizados)
+
+---
 
 ## Pré-requisitos
 
@@ -28,198 +28,52 @@ API REST desenvolvida com **Django** e **Django REST Framework** para o agendame
 
 ## Como rodar o projeto
 
-1. **Crie o arquivo de variáveis de ambiente:**
+1. **Clone o repositório:**
+   ```bash
+   git clone https://github.com/aleessandrohr/desafio-trilhas-api.git
+   cd desafio-trilhas-api
+   ```
+
+2. **Crie o arquivo de variáveis de ambiente:**
    ```bash
    cp .env.example .env
    ```
 
-2. **Suba o banco MySQL no Docker e aguarde o `healthcheck` ficar `healthy`:**
+3. **Suba o banco MySQL no Docker e aguarde o `healthcheck` ficar `healthy`:**
    ```bash
    docker compose up -d --wait
    docker compose ps
    ```
 
-3. **Instale as dependências:**
+4. **Instale as dependências:**
    ```bash
    uv sync
    ```
 
-4. **Aplique as migrações do banco de dados:**
+5. **Aplique as migrações do banco de dados:**
    ```bash
    uv run python manage.py migrate
    ```
 
    Opcionalmente, carregue os [dados de exemplo](#dados-de-exemplo-fixture).
 
-5. **Crie um usuário admin:**
+6. **Crie um usuário admin:**
    ```bash
    uv run python manage.py createsuperuser
    ```
 
-6. **Inicie o servidor de desenvolvimento:**
+7. **Inicie o servidor de desenvolvimento:**
    ```bash
    uv run python manage.py runserver
    ```
    O servidor ficará disponível em `http://127.0.0.1:8000/`.
 
-7. **Executar os testes:**
+8. **Execute os testes:**
    ```bash
    uv run python manage.py test
    ```
 
-> **Alternativa com `venv` e `pip`:** `cp .env.example .env && docker compose up -d --wait && python -m venv venv && source venv/bin/activate && pip install -r requirements.txt && python manage.py migrate && python manage.py runserver`
-
----
-
-## Testes automatizados
-
-Os testes ficam em `consultas/tests.py` e usam um banco temporário no MySQL (`test_db_clinica`, sem alterar o banco principal).
-
-```bash
-uv run python manage.py test
-```
-
-O resultado esperado é `OK` ao final. Eles cobrem:
-
-- CRUD completo (200, 201, 204) e erros 400, 404 e 405;
-- validações do serializer (data no passado, valor menor ou igual a zero e horário duplicado na mesma especialidade);
-- filtros por `especialidade`, `status` e `paciente`;
-- busca (`?search=`) e ordenação (`?ordering=`);
-- ação `cancelar` (200, 400, 404, 405 e 409);
-- rota auxiliar `/api/consultas/resumo/` (total geral, por especialidade e por status);
-- constraints do banco (`valor` e `valor_base` maiores que zero);
-- inlines do admin e carga da fixture `dados_iniciais`.
-
-Para rodar só uma parte:
-
-```bash
-uv run python manage.py test consultas.tests.CancelarConsultaTests
-```
-
----
-
-## Ação extra, busca e ordenação
-
-### Endpoints
-
-| Verbo | Rota | Descrição | Status |
-|-------|------|-----------|--------|
-| POST | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada | 200, 400, 404, 405, 409 |
-| GET | `/api/consultas/?search=<texto>` | Busca em `paciente__nome`, `medico__nome` e `observacoes` | 200 |
-| GET | `/api/consultas/?ordering=<campo>` | Ordena a listagem (use `-` para ordem decrescente) | 200 |
-
-Campos aceitos em `?ordering=`: `data_hora`, `valor`, `paciente__nome`, `medico__especialidade__nome` e `status`. Sem o parâmetro, a ordem padrão é `data_hora`.
-
-`?search=` e `?ordering=` podem ser combinados entre si e com os filtros `especialidade`, `especialidade_id`, `status` e `paciente` e `paciente_id` e `medico_id`.
-Exemplo: `GET /api/consultas/?search=maria&ordering=-valor&status=agendada`
-
-### Regra de negócio do cancelamento
-
-Só é possível cancelar consultas com status `agendada`:
-
-- consulta agendada: vira `cancelada` e retorna **200**;
-- consulta já cancelada: retorna **409** (conflito);
-- consulta já realizada: retorna **400** (requisição inválida);
-- id inexistente: retorna **404**;
-- qualquer verbo diferente de POST: retorna **405**.
-
-### Exemplos de requisição e resposta
-
-**Cancelar consulta agendada** — `POST /api/consultas/1/cancelar/` (sem corpo)
-
-Resposta `200 OK`:
-
-```json
-{
-  "id": 1,
-  "paciente": 1,
-  "medico": 1,
-  "data_hora": "2026-12-20T14:30:00-03:00",
-  "valor": "200.00",
-  "status": "cancelada",
-  "observacoes": ""
-}
-```
-
-**Cancelar consulta já cancelada** — `POST /api/consultas/1/cancelar/`
-
-Resposta `409 Conflict`:
-
-```json
-{
-  "detail": "Esta consulta já está cancelada."
-}
-```
-
-**Cancelar consulta já realizada** — `POST /api/consultas/2/cancelar/`
-
-Resposta `400 Bad Request`:
-
-```json
-{
-  "detail": "Não é possível cancelar uma consulta já realizada."
-}
-```
-
-**Cancelar id inexistente** — `POST /api/consultas/9999/cancelar/`
-
-Resposta `404 Not Found`:
-
-```json
-{
-  "detail": "No Consulta matches the given query."
-}
-```
-
-**Buscar por texto** — `GET /api/consultas/?search=maria`
-
-Resposta `200 OK`:
-
-```json
-[
-  {
-    "id": 1,
-    "paciente": 1,
-    "medico": 1,
-    "data_hora": "2026-12-20T14:30:00-03:00",
-    "valor": "200.00",
-    "status": "agendada",
-    "observacoes": ""
-  }
-]
-```
-
-**Ordenar por valor (decrescente)** — `GET /api/consultas/?ordering=-valor`
-
-Resposta `200 OK`: a lista completa, com a consulta de maior `valor` primeiro.
-
-### Prints dos testes
-
-![Cancelar consulta](docs/cancelar.png)
-![Busca e ordenação](docs/search-ordering.png)
-![Testes automatizados](docs/testes.png)
-
----
-
-## Comandos úteis para o desenvolvimento
-
-- **Verificar lint e ordenação de imports:**
-  ```bash
-  uv run ruff check .
-  ```
-- **Corrigir problemas automáticos de lint/imports:**
-  ```bash
-  uv run ruff check --fix .
-  ```
-- **Formatar o código:**
-  ```bash
-  uv run ruff format .
-  ```
-- **Adicionar nova dependência e atualizar o `requirements.txt`:**
-  ```bash
-  uv add <pacote>
-  uv export --format requirements-txt --no-hashes --no-dev --no-emit-project -o requirements.txt
-  ```
+> **Alternativa com `venv` e `pip`:** `git clone https://github.com/aleessandrohr/desafio-trilhas-api.git && cd desafio-trilhas-api && cp .env.example .env && docker compose up -d --wait && python -m venv venv && source venv/bin/activate && pip install -r requirements.txt && python manage.py migrate && python manage.py runserver`
 
 ---
 
@@ -422,9 +276,14 @@ Base da API: `/api/`
 | `GET` | `/api/consultas/{id}/` | Exibe uma consulta. | `200 OK`, `404 Not Found` |
 | `PUT` / `PATCH` | `/api/consultas/{id}/` | Substitui ou atualiza parcialmente uma consulta. | `200 OK`, `400 Bad Request`, `404 Not Found` |
 | `DELETE` | `/api/consultas/{id}/` | Remove uma consulta. | `204 No Content`, `404 Not Found` |
-| `POST` | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada. | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
-| `GET` | `/api/consultas/resumo/` | Retorna o total de consultas e os totais e valores por especialidade e por status. | `200 OK` |
-| `DELETE` | `/api/especialidades/{id}/`, `/api/medicos/{id}/` e `/api/pacientes/{id}/` | Remove o registro. Se estiver em uso (médicos ou consultas vinculados), retorna `409` com mensagem personalizada. | `204 No Content`, `404 Not Found`, `409 Conflict` |
+| `POST` | `/api/consultas/{id}/cancelar/` | Cancela uma consulta agendada. | `200 OK`, `400 Bad Request`, `404 Not Found`, `405 Method Not Allowed`, `409 Conflict` |
+| `GET` | `/api/consultas/resumo/` | Retorna o total de consultas e os totais e valores por especialidade e por status. | `200 OK`, `405 Method Not Allowed` |
+| `GET`, `POST` | `/api/especialidades/` | Lista ou cadastra especialidades. | `200 OK`, `201 Created`, `400 Bad Request` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/especialidades/{id}/` | Exibe, atualiza ou remove uma especialidade (`409` se houver médicos vinculados). | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
+| `GET`, `POST` | `/api/medicos/` | Lista ou cadastra médicos. | `200 OK`, `201 Created`, `400 Bad Request` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/medicos/{id}/` | Exibe, atualiza ou remove um médico (`409` se houver consultas vinculadas). | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
+| `GET`, `POST` | `/api/pacientes/` | Lista ou cadastra pacientes. | `200 OK`, `201 Created`, `400 Bad Request` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/pacientes/{id}/` | Exibe, atualiza ou remove um paciente (`409` se houver consultas vinculadas). | `200 OK`, `204 No Content`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
 
 ### Filtros
 
@@ -459,9 +318,9 @@ e são somente leitura.
 | Recurso | Campos graváveis | Validações específicas |
 |---------|------------------|------------------------|
 | Especialidade | `nome`, `descricao`, `valor_base`, `ativa` | `valor_base` precisa ser maior que zero. |
-| Médico | `nome`, `crm`, `telefone`, `ativo`, `especialidade` | `especialidade` é o ID de uma especialidade existente. |
+| Médico | `nome`, `crm`, `telefone`, `ativo`, `especialidade` | `especialidade` é o ID de uma especialidade existente e ativa. |
 | Paciente | `nome`, `cpf`, `data_nascimento`, `telefone` | `cpf` precisa conter exatamente 11 dígitos numéricos. |
-| Consulta | `paciente`, `medico`, `data_hora`, `valor`, `status`, `observacoes` | IDs de paciente e médico devem existir; data futura e valor maior que zero. |
+| Consulta | `paciente`, `medico`, `data_hora`, `valor`, `status`, `observacoes` | IDs de paciente e médico devem existir (médico e especialidade ativos); data futura e valor maior que zero. |
 
 Quando o ID de paciente ou médico enviado para uma consulta não existe, a API
 retorna `400 Bad Request` com uma mensagem em português.
@@ -473,6 +332,8 @@ uma atualização por `PUT` ou `PATCH`. Um conflito retorna `400 Bad Request`.
 Especialidades com médicos vinculados, médicos com consultas vinculadas e
 pacientes com consultas vinculadas não podem ser excluídos; a resposta é
 `409 Conflict` com uma mensagem em português.
+
+---
 
 ### Exemplos do CRUD e resumo
 
@@ -556,16 +417,6 @@ Resposta `201 Created`:
 }
 ```
 
-**Excluir registro em uso (PROTECT)** - `DELETE /api/medicos/1/`
-
-Resposta `409 Conflict`:
-
-```json
-{
-  "detail": "Não é possível excluir esse médico(a), pois tem consultas vinculadas a ele(a)."
-}
-```
-
 **Criar consulta** - `POST /api/consultas/`
 
 Requisição:
@@ -574,7 +425,7 @@ Requisição:
 {
   "paciente": 1,
   "medico": 1,
-  "data_hora": "2026-12-20T14:30:00-03:00",
+  "data_hora": "2026-12-28T14:30:00-03:00",
   "valor": "200.00",
   "observacoes": "Primeira consulta"
 }
@@ -587,7 +438,7 @@ Resposta `201 Created`:
   "id": 1,
   "paciente": 1,
   "medico": 1,
-  "data_hora": "2026-12-20T14:30:00-03:00",
+  "data_hora": "2026-12-28T14:30:00-03:00",
   "valor": "200.00",
   "status": "agendada",
   "observacoes": "Primeira consulta"
@@ -604,7 +455,7 @@ Resposta `200 OK`:
     "id": 1,
     "paciente": 1,
     "medico": 1,
-    "data_hora": "2026-12-20T14:30:00-03:00",
+    "data_hora": "2026-12-28T14:30:00-03:00",
     "valor": "200.00",
     "status": "agendada",
     "observacoes": "Primeira consulta"
@@ -621,7 +472,7 @@ Resposta `200 OK`:
   "id": 1,
   "paciente": 1,
   "medico": 1,
-  "data_hora": "2026-12-20T14:30:00-03:00",
+  "data_hora": "2026-12-28T14:30:00-03:00",
   "valor": "200.00",
   "status": "agendada",
   "observacoes": "Primeira consulta"
@@ -636,7 +487,7 @@ Requisição:
 {
   "paciente": 1,
   "medico": 2,
-  "data_hora": "2026-12-22T10:00:00-03:00",
+  "data_hora": "2026-12-29T10:00:00-03:00",
   "valor": "250.00",
   "status": "agendada",
   "observacoes": "Horário remarcado"
@@ -650,7 +501,7 @@ Resposta `200 OK`:
   "id": 1,
   "paciente": 1,
   "medico": 2,
-  "data_hora": "2026-12-22T10:00:00-03:00",
+  "data_hora": "2026-12-29T10:00:00-03:00",
   "valor": "250.00",
   "status": "agendada",
   "observacoes": "Horário remarcado"
@@ -674,7 +525,7 @@ Resposta `200 OK`:
   "id": 1,
   "paciente": 1,
   "medico": 2,
-  "data_hora": "2026-12-22T10:00:00-03:00",
+  "data_hora": "2026-12-29T10:00:00-03:00",
   "valor": "300.00",
   "status": "agendada",
   "observacoes": "Horário remarcado"
@@ -706,3 +557,230 @@ Resposta `200 OK`:
 ```
 
 Em `por_especialidade`, `total` inclui todas as consultas, mas `receita` soma apenas as agendadas e realizadas. Em `por_status`, `valor_total` é a soma dos valores de cada status, inclusive das canceladas. Especialidades e status sem consultas não aparecem.
+
+---
+
+### Exemplos de erros (validação, proteção e 404)
+
+**Erro de validação (data no passado e valor inválido)** - `POST /api/consultas/`
+
+Requisição:
+
+```json
+{
+  "paciente": 1,
+  "medico": 1,
+  "data_hora": "2025-01-10T10:00:00-03:00",
+  "valor": "0.00"
+}
+```
+
+Resposta `400 Bad Request`:
+
+```json
+{
+  "data_hora": [
+    "A data e hora da consulta devem ser futuras."
+  ],
+  "valor": [
+    "O valor da consulta deve ser maior que zero."
+  ]
+}
+```
+
+**Erro de conflito de horário (30 minutos na mesma especialidade)** - `POST /api/consultas/`
+
+Resposta `400 Bad Request`:
+
+```json
+{
+  "non_field_errors": [
+    "Já existe uma consulta para esta especialidade em um intervalo de 30 minutos."
+  ]
+}
+```
+
+**Erro de chave estrangeira inexistente** - `POST /api/consultas/`
+
+Resposta `400 Bad Request`:
+
+```json
+{
+  "medico": [
+    "Médico inexistente."
+  ]
+}
+```
+
+**Excluir registro em uso (PROTECT)** - `DELETE /api/medicos/1/`
+
+Resposta `409 Conflict`:
+
+```json
+{
+  "detail": "Não é possível excluir esse médico(a), pois tem consultas vinculadas a ele(a)."
+}
+```
+
+---
+
+## Ação extra, busca e ordenação
+
+### Regra de negócio do cancelamento
+
+Só é possível cancelar consultas com status `agendada` via `POST /api/consultas/{id}/cancelar/`:
+
+- consulta agendada: vira `cancelada` e retorna **200**;
+- consulta já cancelada: retorna **409** (conflito);
+- consulta já realizada: retorna **400** (requisição inválida);
+- id inexistente: retorna **404**;
+- qualquer verbo diferente de POST: retorna **405**.
+
+### Exemplos de requisição e resposta
+
+**Cancelar consulta agendada** - `POST /api/consultas/1/cancelar/` (sem corpo)
+
+Resposta `200 OK`:
+
+```json
+{
+  "id": 1,
+  "paciente": 1,
+  "medico": 1,
+  "data_hora": "2026-12-28T14:30:00-03:00",
+  "valor": "200.00",
+  "status": "cancelada",
+  "observacoes": ""
+}
+```
+
+**Cancelar consulta já cancelada** - `POST /api/consultas/1/cancelar/`
+
+Resposta `409 Conflict`:
+
+```json
+{
+  "detail": "Esta consulta já está cancelada."
+}
+```
+
+**Cancelar consulta já realizada** - `POST /api/consultas/2/cancelar/`
+
+Resposta `400 Bad Request`:
+
+```json
+{
+  "detail": "Não é possível cancelar uma consulta já realizada."
+}
+```
+
+**Cancelar id inexistente** - `POST /api/consultas/9999/cancelar/`
+
+Resposta `404 Not Found`:
+
+```json
+{
+  "detail": "No Consulta matches the given query."
+}
+```
+
+**Buscar por texto** - `GET /api/consultas/?search=maria`
+
+Resposta `200 OK`:
+
+```json
+[
+  {
+    "id": 1,
+    "paciente": 1,
+    "medico": 1,
+    "data_hora": "2026-12-28T14:30:00-03:00",
+    "valor": "200.00",
+    "status": "agendada",
+    "observacoes": ""
+  }
+]
+```
+
+**Ordenar por valor (decrescente)** - `GET /api/consultas/?ordering=-valor`
+
+Resposta `200 OK`:
+
+```json
+[
+  {
+    "id": 4,
+    "paciente": 4,
+    "medico": 4,
+    "data_hora": "2027-03-15T08:30:00-03:00",
+    "valor": "300.00",
+    "status": "agendada",
+    "observacoes": ""
+  },
+  {
+    "id": 1,
+    "paciente": 1,
+    "medico": 1,
+    "data_hora": "2026-12-28T14:30:00-03:00",
+    "valor": "200.00",
+    "status": "agendada",
+    "observacoes": "Primeira consulta"
+  }
+]
+```
+
+---
+
+## Testes automatizados
+
+Os testes ficam em `consultas/tests.py` e usam um banco temporário no MySQL (`test_db_clinica`, sem alterar o banco principal).
+
+```bash
+uv run python manage.py test
+```
+
+O resultado esperado é `OK` ao final. Eles cobrem:
+
+- CRUD completo das 4 entidades (`200`, `201`, `204`) e erros `400`, `404`, `405` e `409`;
+- validações dos serializers (data no passado, valor e `valor_base` menores ou iguais a zero, CPF com 11 dígitos, médico/especialidade inativos, FK inexistente e conflito de 30 minutos na mesma especialidade ignorando canceladas);
+- filtros por `especialidade`, `status`, `paciente`, `medico` e `*_id`;
+- busca (`?search=`) e ordenação (`?ordering=`);
+- ação `cancelar` (`200`, `400`, `404`, `405` e `409`);
+- exclusão protegida (`PROTECT` retornando `409 Conflict`);
+- rota auxiliar `/api/consultas/resumo/` (total geral, por especialidade e por status);
+- constraints do banco (`valor` e `valor_base` maiores que zero);
+- inlines do admin e carga da fixture `dados_iniciais`.
+
+Para rodar só uma parte:
+
+```bash
+uv run python manage.py test consultas.tests.CancelarConsultaTests
+```
+
+### Prints dos testes
+
+![Cancelar consulta](docs/cancelar.png)
+![Busca e ordenação](docs/search-ordering.png)
+![Testes automatizados](docs/testes.png)
+
+---
+
+## Comandos úteis para o desenvolvimento
+
+- **Verificar lint e ordenação de imports:**
+  ```bash
+  uv run ruff check .
+  ```
+- **Corrigir problemas automáticos de lint/imports:**
+  ```bash
+  uv run ruff check --fix .
+  ```
+- **Formatar o código:**
+  ```bash
+  uv run ruff format .
+  ```
+- **Adicionar nova dependência e atualizar o `requirements.txt`:**
+  ```bash
+  uv add <pacote>
+  uv export --format requirements-txt --no-hashes --no-dev --no-emit-project -o requirements.txt
+  ```
